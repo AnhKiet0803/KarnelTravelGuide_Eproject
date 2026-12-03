@@ -1,4 +1,4 @@
-## Ignore Visual Studio & .NET build outputs
+﻿## Ignore Visual Studio & .NET build outputs
 .vs/
 bin/
 obj/
