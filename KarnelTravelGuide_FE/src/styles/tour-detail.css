@@ -1,0 +1,586 @@
+.ktd-page {
+    background: #f8fafc;
+    color: #0f2b46;
+    min-height: 100vh;
+    padding: 28px 0 80px;
+    font-family: Inter, 'Segoe UI', Arial, sans-serif;
+}
+
+.ktd-page * {
+    box-sizing: border-box;
+}
+
+/* Thu gọn khung chuẩn 1200px cho cân đối, không bị bè ngang */
+.ktd-container {
+    width: min(1200px, calc(100% - 48px));
+    margin: 0 auto;
+}
+
+.ktd-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    color: #64748b;
+    font-size: 13px;
+    margin: 0 0 20px;
+}
+
+.ktd-breadcrumb a {
+    color: #0d9488;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.ktd-breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+.ktd-breadcrumb span:last-child {
+    color: #334155;
+    font-weight: 500;
+}
+
+/* Header mềm mại */
+.ktd-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    padding: 26px 32px;
+    margin-bottom: 22px;
+    box-shadow: 0 6px 24px rgba(15, 43, 70, 0.04);
+}
+
+.ktd-eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: #0d9488;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.ktd-header h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700;
+    font-size: clamp(26px, 3vw, 38px);
+    line-height: 1.2;
+    color: #0f2b46;
+    margin: 8px 0 12px;
+}
+
+.ktd-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    font-size: 13.5px;
+    color: #64748b;
+}
+
+.ktd-rating-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 138px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: #f0fdfa;
+    border: 1px solid #ccfbf1;
+    text-align: center;
+}
+
+.ktd-rating-summary > strong {
+    font-size: 28px;
+    line-height: 1.1;
+    color: #0d9488;
+}
+
+.ktd-rating-summary strong span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.ktd-rating-summary small {
+    font-size: 12px;
+    color: #475569;
+    margin-top: 2px;
+}
+
+.ktd-stars {
+    color: #f59e0b;
+    font-size: 15px;
+    letter-spacing: 2px;
+    margin-top: 2px;
+}
+
+/* Gallery cân đối */
+.ktd-gallery {
+    min-width: 0;
+}
+
+.ktd-gallery-wide {
+    margin-bottom: 28px;
+}
+
+.ktd-photo-wrap {
+    height: 440px;
+    overflow: hidden;
+    border-radius: 22px;
+    background: #e2e8f0;
+    box-shadow: 0 10px 28px rgba(15, 43, 70, 0.06);
+}
+
+.ktd-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.ktd-thumbs {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+}
+
+.ktd-thumbs button {
+    width: 104px;
+    height: 68px;
+    flex: 0 0 104px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    cursor: pointer;
+    opacity: 0.78;
+    transition: all 0.2s;
+}
+
+.ktd-thumbs button:hover,
+.ktd-thumbs button.active {
+    opacity: 1;
+    border-color: #0d9488;
+}
+
+.ktd-thumbs img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Bố cục 2 cột chuẩn: Trái nội dung + Phải sticky 360px */
+.ktd-content-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 28px;
+    align-items: start;
+}
+
+.ktd-main-column {
+    min-width: 0;
+}
+
+.ktd-side-column {
+    min-width: 0;
+    padding-top: 0;
+}
+
+.ktd-sticky-sidebar {
+    position: sticky;
+    top: 92px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* Khung Book This Tour mềm mại, nổi bật */
+.ktd-booking {
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    padding: 26px;
+    box-shadow: 0 12px 32px rgba(15, 43, 70, 0.07);
+}
+
+.ktd-booking h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700;
+    font-size: 24px;
+    color: #0f2b46;
+    margin: 6px 0 18px;
+}
+
+.ktd-booking-detail {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13.5px;
+}
+
+.ktd-booking-detail span {
+    color: #64748b;
+}
+
+.ktd-booking-detail strong {
+    text-align: right;
+    color: #0f2b46;
+}
+
+.ktd-booking-price {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 18px 0 14px;
+}
+
+.ktd-booking-price span {
+    color: #64748b;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.ktd-booking-price strong {
+    color: #0d9488;
+    font-size: 28px;
+    line-height: 1.1;
+}
+
+.ktd-booking-perks {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+}
+
+.ktd-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #0d9488;
+    color: #ffffff !important;
+    text-decoration: none;
+    border-radius: 999px;
+    padding: 14px 20px;
+    font-weight: 600;
+    font-size: 15px;
+    transition: background 0.2s, transform 0.15s;
+}
+
+.ktd-primary:hover {
+    background: #0f766e;
+    transform: translateY(-1px);
+}
+
+/* Concierge box (không đặt sticky riêng để tránh đè khung Booking) */
+.ktd-help {
+    background: linear-gradient(135deg, #0f2b46 0%, #164263 100%);
+    color: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+}
+
+.ktd-help .ktd-eyebrow {
+    color: #5eead4;
+}
+
+.ktd-help h3 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700;
+    font-size: 21px;
+    margin: 10px 0 8px;
+}
+
+.ktd-help p {
+    color: #cbd5e1;
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+.ktd-help a {
+    display: block;
+    background: #0d9488;
+    border-radius: 999px;
+    color: #ffffff;
+    text-align: center;
+    text-decoration: none;
+    padding: 11px 16px;
+    margin-top: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.2s;
+}
+
+.ktd-help a:hover {
+    background: #0f766e;
+}
+
+/* Sections bên trái */
+.ktd-section {
+    margin-top: 32px;
+}
+
+.ktd-section-title {
+    margin-bottom: 14px;
+}
+
+.ktd-section-title h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700;
+    font-size: clamp(22px, 2.2vw, 27px);
+    color: #0f2b46;
+    margin: 6px 0 0;
+}
+
+.ktd-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 24px;
+    line-height: 1.75;
+    color: #475569;
+}
+
+.ktd-panel p {
+    margin: 0;
+}
+
+/* Làm mềm bảng Departure Schedules */
+.ktd-main-column .table-responsive {
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+.ktd-main-column .table {
+    margin-bottom: 0;
+    border: none !important;
+}
+
+.ktd-main-column .table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 600;
+    padding: 13px 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ktd-main-column .table tbody td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.ktd-main-column .table-primary {
+    --bs-table-bg: #f0fdfa;
+}
+
+.ktd-main-column .btn-primary {
+    background-color: #0d9488;
+    border-color: #0d9488;
+    border-radius: 999px;
+    padding: 5px 14px;
+}
+
+.ktd-main-column .btn-outline-primary {
+    color: #0d9488;
+    border-color: #0d9488;
+    border-radius: 999px;
+    padding: 5px 14px;
+}
+
+.ktd-main-column .btn-outline-primary:hover {
+    background-color: #0d9488;
+    color: #ffffff;
+}
+
+/* Accordion lịch trình */
+.ktd-accordion {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+.ktd-accordion-item {
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.ktd-accordion-item:last-child {
+    border-bottom: 0;
+}
+
+.ktd-accordion-item button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 18px 22px;
+    background: #ffffff;
+    border: 0;
+    text-align: left;
+    color: #0f2b46;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.ktd-accordion-item button:hover {
+    background: #f8fafc;
+}
+
+.ktd-day {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #f0fdfa;
+    color: #0d9488;
+    font-weight: 800;
+    font-size: 14px;
+}
+
+.ktd-plus {
+    font-size: 22px;
+    color: #0d9488;
+}
+
+.ktd-empty-text {
+    padding: 20px;
+    color: #64748b;
+}
+
+/* Related Tours */
+.ktd-related-section {
+    margin-top: 52px;
+}
+
+.ktd-related {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.ktd-related article {
+    min-width: 0;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.ktd-related article:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px rgba(15, 43, 70, 0.07);
+}
+
+.ktd-related a {
+    color: inherit;
+    text-decoration: none;
+    display: block;
+}
+
+.ktd-related img {
+    width: 100%;
+    height: 190px;
+    object-fit: cover;
+    display: block;
+}
+
+.ktd-related article a > div {
+    padding: 18px 20px;
+}
+
+.ktd-related small {
+    color: #0d9488;
+    font-weight: 600;
+}
+
+.ktd-related h3 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700;
+    font-size: 19px;
+    line-height: 1.35;
+    margin: 8px 0 10px;
+    color: #0f2b46;
+}
+
+.ktd-related p {
+    font-size: 13.5px;
+    color: #64748b;
+    margin: 0 0 10px;
+}
+
+.ktd-related p strong {
+    color: #0d9488;
+    font-size: 18px;
+}
+
+.ktd-related article a > div > span {
+    font-weight: 600;
+    color: #0d9488;
+    font-size: 13.5px;
+}
+
+.ktd-state {
+    min-height: 50vh;
+    padding: 80px 24px;
+    text-align: center;
+    color: #0f2b46;
+}
+
+/* Responsive: không ẩn cột đặt tour, chỉ xếp dọc gọn gàng */
+@media (max-width: 1024px) {
+    .ktd-container {
+        width: calc(100% - 32px);
+    }
+
+    .ktd-content-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ktd-sticky-sidebar {
+        position: static;
+    }
+}
+
+@media (max-width: 768px) {
+    .ktd-header {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 20px;
+    }
+
+    .ktd-rating-summary {
+        flex-direction: row;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .ktd-photo-wrap {
+        height: 280px;
+    }
+
+    .ktd-related {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,399 @@
+.kad-page {
+  color: #0f2b46;
+  padding: 6px 4px 32px;
+}
+
+/* Header */
+.kad-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.kad-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #0d9488;
+  margin-bottom: 4px;
+}
+
+.kad-header h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  color: #0f2b46;
+  margin: 0 0 4px;
+}
+
+.kad-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.kad-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kad-btn-outline,
+.kad-btn-primary,
+.kad-btn-navy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.kad-btn-outline {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f2b46;
+}
+.kad-btn-outline:hover:not(:disabled) { border-color: #0d9488; color: #0d9488; }
+
+.kad-btn-primary {
+  border: none;
+  background: #0d9488;
+  color: #ffffff !important;
+}
+.kad-btn-primary:hover { background: #0f766e; }
+
+.kad-btn-navy {
+  border: none;
+  background: #0f2b46;
+  color: #ffffff !important;
+}
+.kad-btn-navy:hover { background: #163d61; }
+
+.kad-spin {
+  display: inline-block;
+  animation: kad-rotate 0.8s linear infinite;
+}
+@keyframes kad-rotate { to { transform: rotate(360deg); } }
+
+/* KPI Grid */
+.kad-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.kad-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 16px rgba(15, 43, 70, 0.03);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.kad-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 43, 70, 0.06);
+}
+
+.kad-kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.kad-kpi-top span {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.kad-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+.kad-kpi-icon.blue { background: #eff6ff; color: #2563eb; }
+.kad-kpi-icon.teal { background: #f0fdfa; color: #0d9488; }
+.kad-kpi-icon.purple { background: #f5f3ff; color: #7c3aed; }
+.kad-kpi-icon.amber { background: #fffbeb; color: #d97706; }
+
+.kad-kpi-num {
+  display: block;
+  font-size: 26px;
+  font-weight: 700;
+  color: #0f2b46;
+  line-height: 1.2;
+}
+.kad-kpi-num.teal { color: #0d9488; }
+
+.kad-kpi-sub {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.kad-kpi-sub.ok { color: #0d9488; font-weight: 500; }
+
+/* Main Grid */
+.kad-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.kad-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.kad-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 22px 24px;
+  box-shadow: 0 4px 16px rgba(15, 43, 70, 0.03);
+}
+
+.kad-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kad-panel-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f2b46;
+}
+
+.kad-panel-head span {
+  display: block;
+  font-size: 12.5px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.kad-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0d9488;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.kad-link:hover { text-decoration: underline; }
+
+/* Table */
+.kad-table-wrap {
+  overflow-x: auto;
+}
+
+.kad-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.kad-table th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.kad-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.kad-table tr:last-child td { border-bottom: none; }
+.kad-table tr:hover td { background: #f8fafc; }
+
+.kad-table th.num,
+.kad-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.kad-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #0f2b46;
+  background: #f1f5f9;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.kad-customer { font-weight: 600; color: #0f2b46; }
+.kad-muted { color: #64748b; }
+.kad-amount { font-weight: 700; color: #0f2b46; }
+
+.kad-type-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+.kad-type-pill.tour { background: #f0fdfa; color: #0f766e; }
+.kad-type-pill.hotel { background: #eff6ff; color: #1d4ed8; }
+.kad-type-pill.transport { background: #f5f3ff; color: #6d28d9; }
+
+.kad-status-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.kad-status-pill.paid { background: #dcfce7; color: #166534; }
+.kad-status-pill.hold { background: #fef3c7; color: #92400e; }
+.kad-status-pill.cancelled { background: #fee2e2; color: #991b1b; }
+
+/* Quick Navigation Tiles */
+.kad-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kad-quick-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  text-decoration: none;
+  color: #0f2b46;
+  transition: all 0.2s;
+}
+
+.kad-quick-tile:hover {
+  background: #ffffff;
+  border-color: #0d9488;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.08);
+}
+
+.kad-quick-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.kad-quick-icon.teal { background: #ccfbf1; color: #0f766e; }
+.kad-quick-icon.blue { background: #dbeafe; color: #1d4ed8; }
+.kad-quick-icon.amber { background: #fef3c7; color: #b45309; }
+.kad-quick-icon.purple { background: #ede9fe; color: #6d28d9; }
+.kad-quick-icon.navy { background: #e2e8f0; color: #0f2b46; }
+
+.kad-quick-text strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.kad-quick-text small {
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* Audit Timeline */
+.kad-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kad-timeline-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.kad-timeline-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+.kad-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0d9488;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.kad-timeline-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.kad-timeline-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.kad-timeline-top small { color: #94a3b8; }
+
+.kad-timeline-body p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kad-empty {
+  text-align: center;
+  padding: 40px 16px;
+  color: #64748b;
+}
+.kad-empty i { font-size: 30px; display: block; margin-bottom: 8px; color: #94a3b8; }
+.kad-muted-sm { font-size: 13px; color: #64748b; margin: 0; }
+
+@media (max-width: 1100px) {
+  .kad-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kad-main-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 576px) {
+  .kad-kpi-grid,
+  .kad-quick-grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "karnel",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#123B5D",
+      "source": "dial"
+    },
+    {
+      "thing": "neutral",
+      "value": "#64748B",
+      "source": "dial"
+    },
+    {
+      "thing": "info",
+      "value": "#19A7A0",
+      "source": "dial"
+    },
+    {
+      "thing": "warning",
+      "value": "#F4A340",
+      "source": "dial"
+    },
+    {
+      "thing": "danger",
+      "value": "#DC2626",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "medium",
+      "source": "dial"
+    },
+    {
+      "thing": "font",
+      "value": "inter",
+      "source": "dial"
+    }
+  ],
+  "lifted": [],
+  "palette": "652f292a245f2542b197764dd28db2b27a378045523559b3c82f200cd9960460"
+}

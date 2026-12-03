@@ -1,0 +1,1523 @@
+{
+  "info": {
+    "_postman_id": "68b7c781-4f4a-4994-b28b-aaa31c112c3c",
+    "name": "Karnel Travel Guide API (Comprehensive)",
+    "description": "Bộ sưu tập kiểm thử toàn diện toàn bộ 16 Controllers và các luồng nghiệp vụ của Karnel Travel Guide Backend (.NET 10). Tự động lưu Token và biến môi trường.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Auth & Users",
+      "item": [
+        {
+          "name": "1.1. Đăng ký tài khoản User mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Đăng ký tài khoản mới role User.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"customer_test01\",\n  \"password\": \"User@123456\",\n  \"fullName\": \"Trần Thị Khách Hàng\",\n  \"email\": \"customer_test01@gmail.com\",\n  \"phone\": \"0988776655\",\n  \"address\": \"Quận 1, TP. Hồ Chí Minh\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.2. Đăng nhập User (gohanadesu) -> Tự lưu userToken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản User chính (gohanadesu). Script Test tự động lưu access token vào biến môi trường {{userToken}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"gohanadesu\",\n  \"password\": \"User@123456\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data && res.data.accessToken) {",
+                  "        pm.environment.set(\"userToken\", res.data.accessToken);",
+                  "        console.log(\"Saved userToken:\", res.data.accessToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3. Đăng nhập Admin (admin_kiet) -> Tự lưu adminToken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Quản trị viên (admin_kiet). Script Test tự động lưu access token vào biến môi trường {{adminToken}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"admin_kiet\",\n  \"password\": \"Admin@123456\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data && res.data.accessToken) {",
+                  "        pm.environment.set(\"adminToken\", res.data.accessToken);",
+                  "        console.log(\"Saved adminToken:\", res.data.accessToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4. Lấy thông tin cá nhân (Profile)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Lấy thông tin User hiện tại dựa vào userToken."
+          },
+          "response": []
+        },
+        {
+          "name": "1.5. Cập nhật hồ sơ cá nhân",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "profile"
+              ]
+            },
+            "description": "Cập nhật họ tên, SĐT, địa chỉ và device token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Nguyễn Gia Hân (Updated)\",\n  \"phone\": \"0912345678\",\n  \"address\": \"Landmark 81, TP. Hồ Chí Minh\",\n  \"deviceToken\": \"device_fcm_token_sample_12345\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.6. [Admin] Lấy danh sách 22 Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/users?page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Admin lấy danh sách người dùng có phân trang."
+          },
+          "response": []
+        },
+        {
+          "name": "1.7. [Admin] Khóa / Mở khóa tài khoản",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/users/3/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "users",
+                "3",
+                "status"
+              ]
+            },
+            "description": "Khóa hoặc kích hoạt lại người dùng theo ID.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02. Locations & Categories",
+      "item": [
+        {
+          "name": "2.1. Lấy danh sách 63 Tỉnh/Thành phố",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations"
+              ]
+            },
+            "description": "Lấy danh sách 63 tỉnh thành toàn quốc."
+          },
+          "response": []
+        },
+        {
+          "name": "2.2. Lọc Tỉnh/Thành phố theo Miền Bắc",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations?region=Miền Bắc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations"
+              ],
+              "query": [
+                {
+                  "key": "region",
+                  "value": "Miền Bắc"
+                }
+              ]
+            },
+            "description": "Lọc tỉnh thành theo vùng miền."
+          },
+          "response": []
+        },
+        {
+          "name": "2.3. Lấy chi tiết Tỉnh/Thành phố (Quảng Ninh - ID 2)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations",
+                "2"
+              ]
+            },
+            "description": "Chi tiết tỉnh thành theo ID."
+          },
+          "response": []
+        },
+        {
+          "name": "2.4. Lấy danh sách 5 Loại hình du lịch",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/category-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "category-types"
+              ]
+            },
+            "description": "Lấy danh sách 5 danh mục loại hình du lịch."
+          },
+          "response": []
+        },
+        {
+          "name": "2.5. [Admin] Tạo Tỉnh/Thành phố mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationName\": \"Côn Đảo (Bà Rịa)\",\n  \"region\": \"Miền Nam\",\n  \"thumbnailUrl\": \"https://images.unsplash.com/photo-1540555700478-4be289fbecef\",\n  \"description\": \"Quần đảo thiên đường du lịch tâm linh và nghỉ dưỡng biển.\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03. Tourist Spots (315 Spots)",
+      "item": [
+        {
+          "name": "3.1. Danh sách 315 Điểm tham quan (Phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/touristspots?page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "touristspots"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lấy danh sách điểm tham quan."
+          },
+          "response": []
+        },
+        {
+          "name": "3.2. Tìm kiếm điểm tham quan theo từ khóa (Hạ Long)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/touristspots?keyword=Hạ Long&page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "touristspots"
+              ],
+              "query": [
+                {
+                  "key": "keyword",
+                  "value": "Hạ Long"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Tìm kiếm theo từ khóa."
+          },
+          "response": []
+        },
+        {
+          "name": "3.3. Lấy danh sách Điểm tham quan Nổi bật (Featured)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/touristspots/featured",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "touristspots",
+                "featured"
+              ]
+            },
+            "description": "Lấy các điểm du lịch hot nhất hiển thị trang chủ."
+          },
+          "response": []
+        },
+        {
+          "name": "3.4. Chi tiết Điểm du lịch (Vịnh Hạ Long - ID 6)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/touristspots/6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "touristspots",
+                "6"
+              ]
+            },
+            "description": "Bài viết chi tiết, giờ mở cửa, giá vé, địa chỉ."
+          },
+          "response": []
+        },
+        {
+          "name": "3.5. [Admin] Thêm Điểm du lịch mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/touristspots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "touristspots"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationId\": 2,\n  \"categoryId\": 1,\n  \"spotName\": \"Đảo Titop - Vịnh Hạ Long\",\n  \"thumbnailUrl\": \"https://images.unsplash.com/photo-1528127269322-539801943592\",\n  \"shortSummary\": \"Hòn đảo tuyệt đẹp với bãi tắm vầng trăng và đài ngắm cảnh toàn cảnh vịnh.\",\n  \"detailedArticle\": \"Đảo Titop là một trong những điểm dừng chân nổi tiếng nhất trên Vịnh Hạ Long...\",\n  \"openingHours\": \"07:30 - 17:30\",\n  \"ticketPriceInfo\": \"Đã bao gồm trong vé tham quan tuyến 2 vịnh\",\n  \"addressDetail\": \"Vịnh Hạ Long, Quảng Ninh\",\n  \"isFeatured\": true\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04. Service Providers & Room Availability",
+      "item": [
+        {
+          "name": "4.1. Danh sách Khách sạn / Resort / Nhà hàng",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/service-providers?page=1&pageSize=10&serviceType=HOTEL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "service-providers"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "serviceType",
+                  "value": "HOTEL"
+                }
+              ]
+            },
+            "description": "Lấy danh sách khách sạn 3-5 sao có phân trang."
+          },
+          "response": []
+        },
+        {
+          "name": "4.2. Chi tiết Khách sạn & Hạng phòng (ID 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/service-providers/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "service-providers",
+                "1"
+              ]
+            },
+            "description": "Xem chi tiết khách sạn, tiện nghi, chính sách và danh sách các hạng phòng (ServiceItems)."
+          },
+          "response": []
+        },
+        {
+          "name": "4.3. Kiểm tra phòng trống theo khoảng ngày (sp_GetAvailableRooms)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/service-providers/1/available-rooms?checkIn=2026-12-01&checkOut=2026-12-05",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "service-providers",
+                "1",
+                "available-rooms"
+              ],
+              "query": [
+                {
+                  "key": "checkIn",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "checkOut",
+                  "value": "2026-12-05"
+                }
+              ]
+            },
+            "description": "Gọi Stored Procedure sp_GetAvailableRooms kiểm tra số phòng còn trống sau khi trừ các đơn đã giữ chỗ/đã thanh toán."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05. Vehicles & Transport",
+      "item": [
+        {
+          "name": "5.1. Danh sách Đội xe du lịch (Vehicles)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/vehicles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vehicles"
+              ]
+            },
+            "description": "Lấy danh sách 6 phương tiện chuyên chở du lịch."
+          },
+          "response": []
+        },
+        {
+          "name": "5.2. Danh sách 62 Tuyến xe liên tỉnh (TransportRoutes)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/transport/routes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "transport",
+                "routes"
+              ]
+            },
+            "description": "Lấy danh sách các tuyến đường liên tỉnh."
+          },
+          "response": []
+        },
+        {
+          "name": "5.3. Tìm kiếm Chuyến xe theo Chặng đi/đến (Schedules)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/transport/schedules?departureLocationId=1&destinationLocationId=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "transport",
+                "schedules"
+              ],
+              "query": [
+                {
+                  "key": "departureLocationId",
+                  "value": "1"
+                },
+                {
+                  "key": "destinationLocationId",
+                  "value": "2"
+                }
+              ]
+            },
+            "description": "Tìm kiếm chuyến xe từ Hà Nội (ID 1) đi Quảng Ninh (ID 2)."
+          },
+          "response": []
+        },
+        {
+          "name": "5.4. Chi tiết Chuyến xe (ID 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/transport/schedules/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "transport",
+                "schedules",
+                "1"
+              ]
+            },
+            "description": "Xem giá vé USD, số ghế trống, điểm đón/trả."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06. Tours & Dynamic Pricing",
+      "item": [
+        {
+          "name": "6.1. Danh sách 10 Gói Tour trọn gói",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tours?page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tours"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lấy danh sách 10 Tour trọn gói (Hạ Long, Sapa, Đà Nẵng, Phú Quốc,...)."
+          },
+          "response": []
+        },
+        {
+          "name": "6.2. Bảng giá ưu đãi thực tế của Tour (View vw_TourEffectivePrices)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tours/effective-prices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tours",
+                "effective-prices"
+              ]
+            },
+            "description": "Truy vấn View vw_TourEffectivePrices tự động hoàn về giá chuẩn khi hết suất hoặc hết hạn khuyến mãi."
+          },
+          "response": []
+        },
+        {
+          "name": "6.3. Chi tiết toàn diện Tour (ID 1 - Vịnh Hạ Long 2N1Đ)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tours/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tours",
+                "1"
+              ]
+            },
+            "description": "Bao gồm: Lịch trình chi tiết từng ngày, điểm tham quan, khách sạn & xe đi kèm, các đợt khởi hành còn chỗ, album ảnh."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07. Promotions",
+      "item": [
+        {
+          "name": "7.1. Danh sách Khuyến mãi đang áp dụng",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions"
+              ]
+            },
+            "description": "Lấy danh sách Flash Sale giới hạn suất (HALONG20, DANANG30, PHUQUOC15)."
+          },
+          "response": []
+        },
+        {
+          "name": "7.2. Kiểm tra tính hợp lệ của mã HALONG20",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions/check?promoCode=HALONG20&targetType=TOUR&targetEntityId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "promoCode",
+                  "value": "HALONG20"
+                },
+                {
+                  "key": "targetType",
+                  "value": "TOUR"
+                },
+                {
+                  "key": "targetEntityId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Kiểm tra mã giảm giá còn suất và còn hạn hay không."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08. Bookings (Hold 5 Minutes)",
+      "item": [
+        {
+          "name": "8.1. Đặt Tour Hạ Long (Tự động giữ chỗ 5 phút) -> Lưu bookingCode",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "description": "Đặt tour trọn gói 2 khách kèm mã giảm giá HALONG20. Hệ thống set trạng thái 'Giữ chỗ', trừ suất khả dụng và set holdExpiresAt = NOW + 5 phút. Tự động lưu bookingCode và bookingId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Nguyễn Gia Hân\",\n  \"customerPhone\": \"0912345678\",\n  \"customerEmail\": \"gohanadesu12345@gmail.com\",\n  \"bookingType\": \"TOUR\",\n  \"promoCode\": \"HALONG20\",\n  \"paymentMethod\": \"PAYPAL\",\n  \"serviceStartDate\": \"2026-11-25\",\n  \"notes\": \"Cần phòng tầng cao view biển\",\n  \"details\": [\n    {\n      \"serviceCategory\": \"TOUR\",\n      \"departureId\": 1,\n      \"quantity\": 2\n    }\n  ]\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data) {",
+                  "        if (res.data.bookingCode) {",
+                  "            pm.environment.set(\"bookingCode\", res.data.bookingCode);",
+                  "            console.log(\"Saved bookingCode:\", res.data.bookingCode);",
+                  "        }",
+                  "        if (res.data.bookingId) {",
+                  "            pm.environment.set(\"bookingId\", res.data.bookingId);",
+                  "            console.log(\"Saved bookingId:\", res.data.bookingId);",
+                  "        }",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.2. Đặt Khách sạn (Hotel Room Booking)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "description": "Đặt phòng khách sạn theo khoảng ngày check-in / check-out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Nguyễn Gia Hân\",\n  \"customerPhone\": \"0912345678\",\n  \"customerEmail\": \"gohanadesu12345@gmail.com\",\n  \"bookingType\": \"HOTEL\",\n  \"paymentMethod\": \"PAYPAL\",\n  \"serviceStartDate\": \"2026-12-01\",\n  \"notes\": \"Đặt 1 phòng Deluxe Ocean View\",\n  \"details\": [\n    {\n      \"serviceCategory\": \"HOTEL_ROOM\",\n      \"serviceItemId\": 1,\n      \"checkInDate\": \"2026-12-01\",\n      \"checkOutDate\": \"2026-12-03\",\n      \"quantity\": 1\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "8.3. Xem chi tiết đơn đặt chỗ theo ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Xem chi tiết đơn hàng, thời gian giữ chỗ còn lại (holdSecondsRemaining), tiền thanh toán."
+          },
+          "response": []
+        },
+        {
+          "name": "8.4. Lịch sử đặt chỗ của tài khoản đang đăng nhập",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/my-bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "my-bookings"
+              ]
+            },
+            "description": "Lấy danh sách các đơn đặt chỗ của User hiện tại."
+          },
+          "response": []
+        },
+        {
+          "name": "8.5. [Admin] Quản lý toàn bộ danh sách đơn đặt",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings?page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Admin xem và quản lý đơn đặt của toàn hệ thống."
+          },
+          "response": []
+        },
+        {
+          "name": "8.6. Hủy đơn giữ chỗ (Nhả lại suất)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{bookingId}}",
+                "cancel"
+              ]
+            },
+            "description": "Hủy đơn giữ chỗ. Hệ thống cộng hoàn trả lại số chỗ/phòng cho kho dịch vụ."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09. PayPal Payment Flow (REST API v2)",
+      "item": [
+        {
+          "name": "9.1. Tạo PayPal Order USD (POST /api/paypal/create-order)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/paypal/create-order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "paypal",
+                "create-order"
+              ]
+            },
+            "description": "Tạo đơn hàng thanh toán PayPal REST API v2 với bookingCode vừa tạo. Trả về paypalOrderId và approvalUrl để thanh toán.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingCode\": \"{{bookingCode}}\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data) {",
+                  "        if (res.data.paypalOrderId) {",
+                  "            pm.environment.set(\"paypalOrderId\", res.data.paypalOrderId);",
+                  "            console.log(\"Saved paypalOrderId:\", res.data.paypalOrderId);",
+                  "        }",
+                  "        if (res.data.approvalUrl) {",
+                  "            pm.environment.set(\"paypalApprovalUrl\", res.data.approvalUrl);",
+                  "            console.log(\"Paypal Approval URL:\", res.data.approvalUrl);",
+                  "        }",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.2. Capture PayPal Order (sp_ConfirmPaymentSuccess)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/paypal/capture-order/{{paypalOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "paypal",
+                "capture-order",
+                "{{paypalOrderId}}"
+              ]
+            },
+            "description": "Capture tiền PayPal sau khi người dùng phê duyệt thanh toán. Gọi sp_ConfirmPaymentSuccess chuyển đơn sang 'Đã thanh toán', tạo Payments và đẩy email hóa đơn vào EmailLogs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingCode\": \"{{bookingCode}}\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10. Notifications, Feedbacks & Contacts",
+      "item": [
+        {
+          "name": "10.1. Danh sách Thông báo của User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Lấy danh sách thông báo đặt chỗ, thanh toán, nhắc nhở trước ngày khởi hành."
+          },
+          "response": []
+        },
+        {
+          "name": "10.2. Đánh dấu đã đọc tất cả thông báo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "10.3. Xem Đánh giá của Tour (Tour ID 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/feedbacks?targetType=TOUR&targetId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "feedbacks"
+              ],
+              "query": [
+                {
+                  "key": "targetType",
+                  "value": "TOUR"
+                },
+                {
+                  "key": "targetId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Lấy danh sách bình luận đánh giá đã duyệt."
+          },
+          "response": []
+        },
+        {
+          "name": "10.4. Gửi Đánh giá 5 sao cho Tour",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/feedbacks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "feedbacks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"TOUR\",\n  \"targetId\": 1,\n  \"rating\": 5,\n  \"title\": \"Tour Hạ Long rất tuyệt vời!\",\n  \"content\": \"Du thuyền 5 sao đẳng cấp, đồ ăn ngon, hướng dẫn viên nhiệt tình vui tính.\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10.5. [Admin] Phê duyệt Đánh giá (Approve)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/feedbacks/1/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "feedbacks",
+                "1",
+                "approve"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isApproved\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10.6. Khách hàng gửi liên hệ / tư vấn Tour đoàn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/contacts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contacts"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Lê Hoàng Yến\",\n  \"email\": \"hoangyen.le@gmail.com\",\n  \"phone\": \"0933221100\",\n  \"subject\": \"Tư vấn tour teambuilding 30 người tại Đà Nẵng\",\n  \"message\": \"Công ty mình có 30 người cần tổ chức gala dinner và tour 3N2Đ vào đầu tháng sau.\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10.7. [Admin] Xem danh sách yêu cầu liên hệ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/contacts?page=1&pageSize=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contacts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "11. System Logs (Audit Trail)",
+      "item": [
+        {
+          "name": "11.1. [Admin] Truy vấn Nhật ký kiểm toán hệ thống",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/system-logs?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "system-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Admin xem lịch sử thao tác: LOGIN, CREATE_BOOKING, CANCEL_BOOKING, PAYMENT."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

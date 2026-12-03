@@ -1,0 +1,35 @@
+## Ignore Visual Studio & .NET build outputs
+.vs/
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+TestResults/
+
+## Ignore sensitive local configuration & secrets
+appsettings.Development.json
+appsettings.*.local.json
+.env
+*.pfx
+*.key
+
+## Ignore locally uploaded user files
+uploads/
+Storages/uploads/
+wwwroot/uploads/
+
+## Ignore logs & temporary files
+*.log
+logs/
+
+## Ignore OS & other editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

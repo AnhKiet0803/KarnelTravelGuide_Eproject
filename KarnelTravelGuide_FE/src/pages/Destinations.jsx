@@ -1,0 +1,545 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { destinations } from '../components/home/HomeData';
+import { promotionsDemo } from '../data/promotionsDemo';
+import { getSpots, getLocations, getCategories, fetchRemoteSpots, fetchRemoteLocations, fetchRemoteCategories } from '../data/adminTouristSpotsStore';
+import '../styles/destinations/Destinations.css';
+
+const DEMO_METADATA = {
+    1: { category: 'nature', coordinates: [20.9101, 107.1839] },
+    2: { category: 'culture', coordinates: [15.8801, 108.338] },
+    3: { category: 'beach', coordinates: [-8.4095, 115.1889] },
+};
+
+const BASE_CATEGORIES = [
+    { id: 'nature', label: 'Nature' },
+    { id: 'culture', label: 'Culture & Heritage' },
+    { id: 'beach', label: 'Beaches & Islands' },
+    { id: 'historical', label: 'Historical Sites' },
+];
+
+function categorySlug(name = '') {
+    const text = String(name).trim().toLowerCase();
+    if (text.includes('nature')) return 'nature';
+    if (text.includes('culture') || text.includes('heritage')) return 'culture';
+    if (text.includes('beach') || text.includes('island')) return 'beach';
+    if (text.includes('historical')) return 'historical';
+    return `custom:${text}`;
+}
+
+function countryFromLocation(location) {
+    const name = String(location?.LocationName || '');
+    const region = String(location?.Region || '');
+    if (/indonesia|bali/i.test(`${name} ${region}`)) return 'Indonesia';
+    if (/vietnam|viet nam|quang|northern|central|southern|hoi an|ha long/i.test(`${name} ${region}`)) return 'Vietnam';
+    return region || 'Other destinations';
+}
+
+function getAdminDestinationData() {
+    const locations = getLocations();
+    const categories = getCategories();
+    const locationsById = new Map(locations.map(x => [Number(x.LocationId), x]));
+    const categoriesById = new Map(categories.map(x => [Number(x.CategoryId), x]));
+    const spots = getSpots().map(item => {
+        const location = locationsById.get(Number(item.LocationId));
+        const category = categoriesById.get(Number(item.CategoryId));
+        const categoryName = category?.CategoryName || 'Other';
+        const original = destinations.find(x => Number(x.id) === Number(item.SpotId));
+        const coordinates = DEMO_METADATA[item.SpotId]?.coordinates || null;
+        return {
+            id: item.SpotId,
+            name: item.SpotName,
+            country: countryFromLocation(location),
+            description: item.Description || '',
+            image: item.ThumbnailUrl || original?.image || '',
+            category: categorySlug(categoryName),
+            categoryLabel: categoryName,
+            coordinates,
+            promotion: getSpotPromotion(item.SpotId),
+            createdAt: item.CreatedAt || '',
+            rating: item.Rating == null || item.Rating === '' ? null : Number(item.Rating),
+        };
+    });
+    const availableCategories = [
+        { id: 'all', label: 'All types' },
+        ...Array.from(new Map([
+            ...BASE_CATEGORIES,
+            ...categories.map(c => ({ id: categorySlug(c.CategoryName), label: c.CategoryName })),
+        ].map(c => [c.id, c])).values()),
+    ];
+    return { spots, availableCategories };
+}
+
+const PAGE_SIZE = 10;
+
+function getPaginationItems(currentPage, totalPages) {
+    if (totalPages <= 7) {
+        return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+
+    const items = [1];
+
+    if (currentPage > 3) {
+        items.push('ellipsis-left');
+    }
+
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+
+    for (let i = start; i <= end; i++) {
+        items.push(i);
+    }
+
+    if (currentPage < totalPages - 2) {
+        items.push('ellipsis-right');
+    }
+
+    items.push(totalPages);
+    return items;
+}
+
+const markerIcon = L.divIcon({
+    className: 'dest-map-pin',
+    html: '<span>●</span>',
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+});
+
+function FitMapToSpots({ spots }) {
+    const map = useMap();
+
+    useEffect(() => {
+        const points = spots
+            .map((spot) => spot.coordinates)
+            .filter(Boolean);
+
+        if (points.length === 1) {
+            map.setView(points[0], 9);
+        } else if (points.length > 1) {
+            map.fitBounds(points, {
+                padding: [35, 35],
+                maxZoom: 9,
+            });
+        } else {
+            map.setView([12, 108], 4);
+        }
+    }, [map, spots]);
+
+    return null;
+}
+
+function isPromotionActive(promotion) {
+    if (!promotion?.IsActive) return false;
+
+    const now = new Date();
+    const start = new Date(promotion.StartDate);
+    const end = new Date(promotion.EndDate);
+
+    return (
+        !Number.isNaN(start.getTime()) &&
+        !Number.isNaN(end.getTime()) &&
+        now >= start &&
+        now <= end
+    );
+}
+
+function getDiscountLabel(promotion) {
+    const percent = Number(promotion.DiscountPercent);
+
+    if (percent > 0) {
+        return `Save ${percent}% on tours`;
+    }
+
+    const amount = Number(promotion.DiscountAmount);
+
+    if (amount > 0) {
+        return `Save ${amount.toLocaleString('en-US')} VND on tours`;
+    }
+
+    return null;
+}
+
+function getSpotPromotion(spotId) {
+    const matching = promotionsDemo
+        .filter(isPromotionActive)
+        .filter((promotion) =>
+            promotion.TourPackages?.some(
+                (tour) => Number(tour.SpotId) === Number(spotId)
+            )
+        )
+        .map((promotion) => ({
+            promotion,
+            label: getDiscountLabel(promotion),
+        }))
+        .filter((item) => item.label);
+
+    return matching[0] || null;
+}
+
+export default function Destinations() {
+    const [searchParams] = useSearchParams();
+
+    const [keyword, setKeyword] = useState(
+        searchParams.get('search') || ''
+    );
+    const [country, setCountry] = useState('All');
+    const [rating, setRating] = useState('');
+    const [category, setCategory] = useState('all');
+    const [sort, setSort] = useState('default');
+    const [page, setPage] = useState(1);
+    const [showMap, setShowMap] = useState(true);
+    const [adminData, setAdminData] = useState(getAdminDestinationData);
+
+    useEffect(() => {
+        const value = searchParams.get('search') || '';
+        setKeyword(value);
+        setPage(1);
+    }, [searchParams]);
+
+    useEffect(() => {
+        let alive = true;
+        const refresh = () => setAdminData(getAdminDestinationData());
+        async function loadBackendData() {
+            await Promise.all([
+                fetchRemoteSpots(),
+                fetchRemoteLocations(),
+                fetchRemoteCategories()
+            ]);
+            if (alive) refresh();
+        }
+        loadBackendData();
+        window.addEventListener('focus', refresh);
+        window.addEventListener('storage', refresh);
+        window.addEventListener('pageshow', refresh);
+        window.addEventListener('karnel-spots-changed', refresh);
+        return () => {
+            alive = false;
+            window.removeEventListener('focus', refresh);
+            window.removeEventListener('storage', refresh);
+            window.removeEventListener('pageshow', refresh);
+            window.removeEventListener('karnel-spots-changed', refresh);
+        };
+    }, []);
+
+    const CATEGORIES = adminData.availableCategories;
+    const spots = adminData.spots;
+
+    const countries = useMemo(
+        () => [
+            'All',
+            ...new Set(
+                spots.map((item) => item.country).filter(Boolean)
+            ),
+        ],
+        [spots]
+    );
+
+    const filtered = useMemo(() => {
+        const q = keyword.trim().toLocaleLowerCase();
+
+        const result = spots.filter((item) => {
+            const categoryLabel =
+                item.categoryLabel || '';
+
+            const haystack = [
+                item.name,
+                item.country,
+                item.description,
+                categoryLabel,
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLocaleLowerCase();
+
+            return (
+                haystack.includes(q) &&
+                (country === 'All' || item.country === country) &&
+                (category === 'all' || item.category === category) &&
+                (!rating || (Number.isFinite(item.rating) && item.rating >= Number(rating)))
+            );
+        });
+
+        if (sort === 'az') {
+            result.sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        if (sort === 'za') {
+            result.sort((a, b) => b.name.localeCompare(a.name));
+        }
+
+        return result;
+    }, [spots, keyword, country, category, rating, sort]);
+
+    const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+
+    const visible = filtered.slice(
+        (page - 1) * PAGE_SIZE,
+        page * PAGE_SIZE
+    );
+
+    const handlePageChange = (nextPage) => {
+        setPage(nextPage);
+        window.scrollTo({ top: 300, behavior: 'smooth' });
+    };
+
+    const changeFilter = (setter, value) => {
+        setter(value);
+        setPage(1);
+    };
+
+    const clearFilters = () => {
+        setKeyword('');
+        setCountry('All');
+        setCategory('all');
+        setRating('');
+        setSort('default');
+        setPage(1);
+    };
+
+    return (
+        <main className="dest-page">
+            <div className="dest-container">
+            </div>
+            <section className="dest-hero">
+                <div className="dest-container">
+                    <div className="dest-breadcrumb">Home / Destinations</div>
+                    <span className="dest-eyebrow">KARNEL TRAVELS · DISCOVER MORE</span>
+                    <h1>Explore destinations</h1>
+                    <p>Find your next adventure and explore remarkable places around the world.</p>
+                </div>
+            </section>
+            <div className="dest-container dest-main">
+                <div className="dest-search-panel">
+                    <div className="dest-search-grid">
+                        <label className="dest-search">
+                            <span><i className="bi bi-search" /> Keyword</span>
+                            <input type="search" placeholder="Search destinations..." value={keyword} onChange={e => changeFilter(setKeyword, e.target.value)} />
+                        </label>
+                        <label className="dest-search">
+                            <span><i className="bi bi-geo-alt-fill" /> Destination</span>
+                            <select value={country} onChange={e => changeFilter(setCountry, e.target.value)}>
+                                {countries.map(c => <option key={c} value={c}>{c === 'All' ? 'All Destinations' : c}</option>)}
+                            </select>
+                        </label>
+                        <label className="dest-search">
+                            <span><i className="bi bi-compass" /> Travel type</span>
+                            <select value={category} onChange={e => changeFilter(setCategory, e.target.value)}>
+                                {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                            </select>
+                        </label>
+                        <label className="dest-search">
+                            <span><i className="bi bi-star-fill" /> Rating</span>
+                            <select value={rating} onChange={e => changeFilter(setRating, e.target.value)}>
+                                <option value="">All ratings</option>
+                                {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{'★'.repeat(n)} ({n}+ Stars)</option>)}
+                            </select>
+                        </label>
+                        <button type="button" className="dest-reset-button" onClick={clearFilters} title="Reset filters" aria-label="Reset filters"><i className="bi bi-arrow-counterclockwise" /></button>
+                    </div>
+                </div>
+                <div className="dest-filter-actions dest-secondary-actions">
+                    <select aria-label="Sort destinations" value={sort} onChange={e => changeFilter(setSort, e.target.value)}>
+                        <option value="default">Recommended</option>
+                        <option value="az">Name A - Z</option>
+                        <option value="za">Name Z - A</option>
+                    </select>
+                    <button type="button" className="dest-map-toggle" onClick={() => setShowMap(v => !v)}>
+                        <i className="bi bi-map" /> {showMap ? 'Hide map' : 'Show map'}
+                    </button>
+                </div>
+                <div className="dest-results-heading">
+                    <h2>Discover amazing places</h2>
+
+                    <span aria-live="polite">
+                        {filtered.length}{' '}
+                        {filtered.length === 1
+                            ? 'destination'
+                            : 'destinations'}
+                    </span>
+                </div>
+
+                <div
+                    className={`dest-layout ${showMap ? '' : 'no-map'
+                        }`}
+                >
+                    <div className="dest-list-column">
+                        {visible.length ? (
+                            <div className="dest-grid">
+                                {visible.map((item) => (
+                                    <Link
+                                        to={`/destinations/${item.id}`}
+                                        className="dest-card"
+                                        key={item.id}
+                                    >
+                                        <div className="dest-card-image">
+                                            {item.image ? (
+                                                <img src={item.image} alt={item.name} loading="lazy" />
+                                            ) : (
+                                                <span className="dest-image-empty">No image available</span>
+                                            )}
+
+                                            <span className="dest-card-arrow">
+                                                <i className="bi bi-arrow-up-right" />
+                                            </span>
+
+                                            {item.promotion && (
+                                                <span className="dest-promo-badge">
+                                                    <i
+                                                        className="bi bi-tag-fill"
+                                                        aria-hidden="true"
+                                                    />
+                                                    {item.promotion.label}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="dest-card-info">
+                                            <span className="dest-card-country">
+                                                <i className="bi bi-geo-alt" />
+                                                {item.country}
+                                            </span>
+
+                                            <h3>{item.name}</h3>
+
+                                            <span className="dest-card-category">
+                                                <i
+                                                    className="bi bi-compass"
+                                                    aria-hidden="true"
+                                                />
+                                                {item.categoryLabel || 'Other'}
+                                            </span>
+
+                                            <p>{item.description}</p>
+                                        </div>
+                                    </Link>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="dest-empty">
+                                <i
+                                    className="bi bi-search"
+                                    aria-hidden="true"
+                                />
+
+                                <h3>No destinations found</h3>
+
+                                <p>
+                                    Try another keyword, country,
+                                    or travel type.
+                                </p>
+
+                                <button
+                                    type="button"
+                                    className="dest-empty-reset"
+                                    onClick={clearFilters}
+                                >
+                                    Clear filters
+                                </button>
+                            </div>
+                        )}
+
+                        {totalPages > 1 && (
+                            <nav className="dest-pagination" aria-label="Pagination">
+                                <button
+                                    type="button"
+                                    className="dest-page-nav"
+                                    disabled={page === 1}
+                                    onClick={() => handlePageChange(Math.max(1, page - 1))}
+                                    aria-label="Previous page"
+                                >
+                                    <i className="bi bi-chevron-left" />
+                                </button>
+
+                                {getPaginationItems(page, totalPages).map((item) =>
+                                    typeof item === 'string' ? (
+                                        <span
+                                            key={item}
+                                            className="dest-page-ellipsis"
+                                            aria-hidden="true"
+                                        >
+                                            ...
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            key={item}
+                                            aria-current={page === item ? 'page' : undefined}
+                                            className={page === item ? 'is-active' : ''}
+                                            onClick={() => handlePageChange(item)}
+                                        >
+                                            {item}
+                                        </button>
+                                    )
+                                )}
+
+                                <button
+                                    type="button"
+                                    className="dest-page-nav"
+                                    disabled={page === totalPages}
+                                    onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
+                                    aria-label="Next page"
+                                >
+                                    <i className="bi bi-chevron-right" />
+                                </button>
+                            </nav>
+                        )}
+                    </div>
+
+                    {showMap && (
+                        <aside className="dest-map-column">
+                            <div className="dest-map-heading">
+                                <i className="bi bi-geo-alt-fill" />
+                                Explore on map
+                            </div>
+
+                            <MapContainer
+                                center={[12, 108]}
+                                zoom={4}
+                                scrollWheelZoom={false}
+                                className="dest-leaflet-map"
+                            >
+                                <TileLayer
+                                    attribution="&copy; OpenStreetMap contributors"
+                                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                />
+
+                                <FitMapToSpots spots={filtered} />
+
+                                {filtered.map(
+                                    (item) =>
+                                        item.coordinates && (
+                                            <Marker
+                                                key={item.id}
+                                                position={item.coordinates}
+                                                icon={markerIcon}
+                                            >
+                                                <Popup>
+                                                    <div className="dest-map-popup">
+                                                        <strong>{item.name}</strong>
+
+                                                        <p>
+                                                            {item.country} ·{' '}
+                                                            {item.categoryLabel}
+                                                        </p>
+
+                                                        <Link
+                                                            to={`/destinations/${item.id}`}
+                                                        >
+                                                            View details
+                                                        </Link>
+                                                    </div>
+                                                </Popup>
+                                            </Marker>
+                                        )
+                                )}
+                            </MapContainer>
+                        </aside>
+                    )}
+                </div>
+            </div>
+        </main>
+    );
+}

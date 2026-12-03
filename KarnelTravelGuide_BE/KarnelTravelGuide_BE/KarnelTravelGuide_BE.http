@@ -1,0 +1,159 @@
+@HostAddress = http://localhost:5161
+
+### 1. Đăng ký tài khoản User mới
+POST {{HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "traveler01",
+  "password": "Password@123",
+  "fullName": "Nguyễn Văn Du Khách",
+  "email": "traveler01@example.com",
+  "phone": "0912345678",
+  "address": "Hà Nội, Việt Nam"
+}
+
+### 2. Đăng nhập tài khoản User (gohanadesu)
+# @name loginUser
+POST {{HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "gohanadesu",
+  "password": "User@123456"
+}
+
+### 3. Đăng nhập Admin (admin_kiet)
+# @name loginAdmin
+POST {{HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "admin_kiet",
+  "password": "Admin@123456"
+}
+
+### Lưu token từ response đăng nhập
+@authToken = {{loginUser.response.body.data.accessToken}}
+@adminToken = {{loginAdmin.response.body.data.accessToken}}
+
+### 4. Lấy thông tin tài khoản hiện tại (Profile)
+GET {{HostAddress}}/api/auth/me
+Authorization: Bearer {{authToken}}
+
+### 5. Danh sách điểm đến / Tỉnh thành
+GET {{HostAddress}}/api/locations
+
+### 6. Danh sách điểm tham quan du lịch (Tourist Spots)
+GET {{HostAddress}}/api/touristspots?page=1&pageSize=10
+
+### 7. Điểm tham quan nổi bật (Featured Spots)
+GET {{HostAddress}}/api/touristspots/featured
+
+### 8. Danh sách Tour du lịch (Tours)
+GET {{HostAddress}}/api/tours?page=1&pageSize=10
+
+### 9. Bảng giá ưu đãi thực tế của Tour (View vw_TourEffectivePrices)
+GET {{HostAddress}}/api/tours/effective-prices
+
+### 10. Chi tiết Tour du lịch theo ID (Lịch trình, điểm đón, ngày khởi hành)
+GET {{HostAddress}}/api/tours/1
+
+### 11. Danh sách Khách sạn & Resort
+GET {{HostAddress}}/api/serviceproviders?serviceType=Hotel
+
+### 12. Kiểm tra phòng trống theo khoảng ngày (sp_GetAvailableRooms)
+GET {{HostAddress}}/api/serviceproviders/1/available-rooms?checkIn=2026-12-01&checkOut=2026-12-03
+
+### 13. Danh sách chuyến xe & Lịch chạy (Schedules)
+GET {{HostAddress}}/api/transport/schedules?page=1&pageSize=10
+
+### 14. Kiểm tra mã khuyến mãi
+POST {{HostAddress}}/api/promotions/check
+Content-Type: application/json
+
+{
+  "promoCode": "KARNEL2026",
+  "targetType": "TOUR",
+  "orderAmount": 300.00
+}
+
+### 15. Tạo đơn đặt dịch vụ (Tự động giữ chỗ 5 phút & áp dụng khuyến mãi)
+# @name createBooking
+POST {{HostAddress}}/api/bookings
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "customerName": "Nguyễn Văn Du Khách",
+  "customerPhone": "0912345678",
+  "customerEmail": "traveler01@example.com",
+  "bookingType": "TOUR",
+  "promoCode": "KARNEL2026",
+  "paymentMethod": "PAYPAL",
+  "serviceStartDate": "2026-12-10",
+  "notes": "Yêu cầu phòng tầng cao hướng biển",
+  "details": [
+    {
+      "serviceCategory": "TOUR",
+      "departureId": 1,
+      "quantity": 2
+    }
+  ]
+}
+
+### Lấy mã booking vừa tạo
+@bookingCode = {{createBooking.response.body.data.bookingCode}}
+
+### 16. Kiểm tra trạng thái đơn hàng & thời gian giữ chỗ còn lại (Hold Seconds Remaining)
+GET {{HostAddress}}/api/bookings/{{bookingCode}}
+
+### 17. Khởi tạo thanh toán PayPal cho đơn hàng (PayPal REST API v2)
+# @name createPaypalOrder
+POST {{HostAddress}}/api/paypal/create-order
+Content-Type: application/json
+
+{
+  "bookingCode": "{{bookingCode}}"
+}
+
+### Lấy PayPal Order ID từ response
+@paypalOrderId = {{createPaypalOrder.response.body.data.paypalOrderId}}
+
+### 18. Xác nhận thanh toán PayPal thành công (Capture PayPal Order)
+POST {{HostAddress}}/api/paypal/capture-order/{{paypalOrderId}}
+Content-Type: application/json
+
+{
+  "bookingCode": "{{bookingCode}}"
+}
+
+### 19. Xem danh sách đơn đặt của tôi (My Bookings)
+GET {{HostAddress}}/api/bookings/my-bookings
+Authorization: Bearer {{authToken}}
+
+### 20. Gửi đánh giá phản hồi (Feedback)
+POST {{HostAddress}}/api/feedbacks
+Content-Type: application/json
+
+{
+  "targetType": "TOUR",
+  "targetId": 1,
+  "fullName": "Nguyễn Văn Du Khách",
+  "email": "traveler01@example.com",
+  "rating": 5,
+  "title": "Chuyến đi tuyệt vời!",
+  "content": "Dịch vụ du thuyền đẳng cấp, đồ ăn ngon và hướng dẫn viên rất chu đáo."
+}
+
+### 21. Gửi liên hệ tư vấn (Contact)
+POST {{HostAddress}}/api/contacts
+Content-Type: application/json
+
+{
+  "fullName": "Trần Thị Mai",
+  "email": "maitran@example.com",
+  "phone": "0987654321",
+  "subject": "Tư vấn tour gia đình 10 người",
+  "message": "Tôi muốn tư vấn tour Đà Nẵng 3 ngày 2 đêm vào tháng sau cho đại gia đình."
+}

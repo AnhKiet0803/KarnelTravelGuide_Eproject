@@ -1,0 +1,13 @@
+**/.vs/ 
+**/bin/ 
+**/obj/ 
+**/node_modules/ 
+**/build/ 
+**/.dart_tool/ 
+**/.idea/ 
+*.iml 
+*.user 
+*.suo 
+.env 
+.env.* 
+Thumbs.db
