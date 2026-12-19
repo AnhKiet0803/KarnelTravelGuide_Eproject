@@ -73,6 +73,37 @@ namespace KarnelTravelGuide_BE.DTOs.Auth
         public string? DeviceToken { get; set; }
     }
 
+    public class ForgotPasswordRequest
+    {
+        [Required]
+        [EmailAddress]
+        [MaxLength(100)]
+        public string Email { get; set; } = string.Empty;
+    }
+
+    public class ResetPasswordRequest
+    {
+        [Required]
+        public string Token { get; set; } = string.Empty;
+
+        [Required]
+        [MinLength(6)]
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
+    public class UpdateUserStatusRequest
+    {
+        public bool IsActive { get; set; }
+    }
+
+    public class UserQueryParameters : KarnelTravelGuide_BE.DTOs.Common.QueryParameters
+    {
+        // Alias of Keyword so clients may send ?search=...
+        public string? Search { get; set; }
+        public string? Role { get; set; }
+        public bool? IsActive { get; set; }
+    }
+
     public class UserResponse
     {
         public int UserId { get; set; }
