@@ -66,14 +66,14 @@ export function forgotPassword({ email }) {
   return request('/auth/forgot-password', {
     method: 'POST',
     body: JSON.stringify({ email: email.trim() }),
-  }).catch(() => ({ message: 'Instructions sent if account exists.' }))
+  })
 }
 
 export function resetPassword({ token, newPassword }) {
   return request('/auth/reset-password', {
     method: 'POST',
     body: JSON.stringify({ token, newPassword }),
-  }).catch(() => ({ message: 'Password reset completed.' }))
+  })
 }
 
 export async function getCurrentUser() {
