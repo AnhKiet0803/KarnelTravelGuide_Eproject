@@ -115,7 +115,7 @@ export default function AdminDashboardPage() {
       {/* Header */}
       <header className="kad-header">
         <div>
-          <span className="kad-kicker">KARNEL TRAVEL GUIDE · OPERATIONS</span>
+          <span className="kad-kicker">KARNEL TRAVEL GUIDE</span>
           <h1>Admin Dashboard</h1>
           <p>Live overview of reservations, PayPal revenue, and platform inventory.</p>
         </div>

@@ -10,7 +10,7 @@ class ApiConstants {
       return _definedBaseUrl.replaceAll(RegExp(r'/+$'), '');
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://localhost:5161/api';
+      return 'http://172.20.64.1:5161/api';
     }
     return 'http://localhost:5161/api';
   }
