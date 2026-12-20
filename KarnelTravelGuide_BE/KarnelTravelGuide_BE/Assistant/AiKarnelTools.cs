@@ -12,7 +12,7 @@ public static class AiKarnelTools
             new GenAI.FunctionDeclaration
             {
                 Name = "searchTours",
-                Description = "Search active tour packages by tour name, destination, or maximum price (USD). Use when a customer asks about available tours, prices, or remaining departure slots.",
+                Description = "Search active tour packages by tour name, destination, maximum price (USD), or desired departure date (YYYY-MM-DD). Returns only upcoming departure dates.",
                 Parameters = new GenAI.Schema
                 {
                     Type = GenAI.Type.Object,
@@ -32,6 +32,11 @@ public static class AiKarnelTools
                         {
                             Type = GenAI.Type.Number,
                             Description = "Maximum price in USD. Leave empty if the customer has no budget limit."
+                        },
+                        ["departureDate"] = new()
+                        {
+                            Type = GenAI.Type.String,
+                            Description = "Optional desired departure date in YYYY-MM-DD format (e.g., '2026-12-25'). Leave empty to see all upcoming departures."
                         }
                     }
                 }
@@ -75,7 +80,7 @@ public static class AiKarnelTools
             new GenAI.FunctionDeclaration
             {
                 Name = "searchTransportSchedules",
-                Description = "Look up transport schedules (Limousine, Sleeper Bus, Seaplane, Speedboat, Train) between origin and destination, including departure time, ticket price (USD), and available seats.",
+                Description = "Look up upcoming transport schedules (Limousine, Sleeper Bus, Tourist Car) between origin and destination, optionally filtered by departure date (YYYY-MM-DD). Returns departure date, time, pickup/dropoff points, ticket price (USD), and available seats.",
                 Parameters = new GenAI.Schema
                 {
                     Type = GenAI.Type.Object,
@@ -90,6 +95,11 @@ public static class AiKarnelTools
                         {
                             Type = GenAI.Type.String,
                             Description = "Destination point (e.g., 'Ha Long', 'Sa Pa', 'Hoi An', 'Phu Quoc', 'Da Lat')."
+                        },
+                        ["departureDate"] = new()
+                        {
+                            Type = GenAI.Type.String,
+                            Description = "Optional travel date in YYYY-MM-DD format (e.g., '2026-12-25'). Leave empty to show upcoming schedules."
                         }
                     }
                 }
@@ -135,7 +145,7 @@ public static class AiKarnelTools
             new GenAI.FunctionDeclaration
             {
                 Name = "getMyBookings",
-                Description = "Retrieve recent bookings of the currently logged-in traveler, including payment status and booked services.",
+                Description = "Retrieve recent bookings of the currently logged-in traveler, including service start/departure date, return date, booked tour/hotel/transport details, and payment status.",
                 Parameters = new GenAI.Schema
                 {
                     Type = GenAI.Type.Object,
@@ -154,7 +164,7 @@ public static class AiKarnelTools
             new GenAI.FunctionDeclaration
             {
                 Name = "lookupBookingByCode",
-                Description = "Look up details of a specific booking by its Booking Code (e.g., 'BK20261129...').",
+                Description = "Look up full details of a specific booking by its Booking Code (e.g., 'BK261220-...'), including departure/service start date, return date, tour name and day-by-day itinerary, transport schedule/pickup/dropoff, hotel stay dates, and payment status.",
                 Parameters = new GenAI.Schema
                 {
                     Type = GenAI.Type.Object,

@@ -33,7 +33,13 @@ export default function AuthProvider({ children }) {
     const signedIn = await login(credentials)
     const token = signedIn?.accessToken || signedIn?.token
     if (token) localStorage.setItem('token', token)
-    const currentUser = signedIn?.user || signedIn
+    let currentUser = signedIn?.user || signedIn
+    try {
+      const fullProfile = await getCurrentUser()
+      if (fullProfile) currentUser = fullProfile
+    } catch {
+      // Fallback to login payload if /auth/me fails
+    }
     setUser(currentUser)
     return currentUser
   }, [])

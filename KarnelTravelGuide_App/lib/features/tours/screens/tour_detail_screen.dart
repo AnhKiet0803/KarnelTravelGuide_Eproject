@@ -51,8 +51,13 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
           }
 
           final tour = snapshot.data!;
-          final activeDeparture = _selectedDeparture ??
-              (tour.departures.isNotEmpty ? tour.departures.first : null);
+          final upcomingDepartures = tour.upcomingDepartures;
+          final validSelected = _selectedDeparture != null &&
+                  upcomingDepartures.any((d) => d.departureId == _selectedDeparture!.departureId)
+              ? _selectedDeparture
+              : null;
+          final activeDeparture = validSelected ??
+              (upcomingDepartures.isNotEmpty ? upcomingDepartures.first : null);
           final unitPrice = activeDeparture?.priceOverride ?? tour.displayPrice;
 
           return Column(
@@ -94,12 +99,12 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                             style: const TextStyle(color: AppColors.text, fontSize: 14, height: 1.55),
                           ),
 
-                          // Departures
-                          if (tour.departures.isNotEmpty) ...[
-                            const SizedBox(height: 20),
-                            Text(tr('available_departures'), style: AppTheme.eyebrow()),
-                            const SizedBox(height: 8),
-                            ...tour.departures.map((dep) {
+                          // Departures (only upcoming dates)
+                          const SizedBox(height: 20),
+                          Text(tr('available_departures'), style: AppTheme.eyebrow()),
+                          const SizedBox(height: 8),
+                          if (upcomingDepartures.isNotEmpty)
+                            ...upcomingDepartures.map((dep) {
                               final selected = activeDeparture?.departureId == dep.departureId;
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
@@ -129,8 +134,26 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                                   ),
                                 ),
                               );
-                            }),
-                          ],
+                            })
+                          else
+                            Card(
+                              color: AppColors.softSection,
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.event_busy_rounded, color: AppColors.textMuted),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        tr('no_upcoming_departures'),
+                                        style: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
 
                           // Day-by-Day Itinerary
                           if (tour.itineraries.isNotEmpty) ...[
@@ -225,17 +248,19 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                         fullWidth: false,
                         variant: AppButtonVariant.secondary,
                         pill: true,
-                        onPressed: () {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.booking,
-                            arguments: {
-                              'type': 'TOUR',
-                              'tour': tour,
-                              'departure': activeDeparture,
-                            },
-                          );
-                        },
+                        onPressed: activeDeparture != null
+                            ? () {
+                                Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.booking,
+                                  arguments: {
+                                    'type': 'TOUR',
+                                    'tour': tour,
+                                    'departure': activeDeparture,
+                                  },
+                                );
+                              }
+                            : null,
                       ),
                     ],
                   ),

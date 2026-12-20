@@ -24,7 +24,7 @@ class TourService {
     return ApiClient.extractList(data)
         .whereType<Map<String, dynamic>>()
         .map(TourModel.fromJson)
-        .where((t) => t.isActive)
+        .where((t) => t.isActive && (t.departures.isEmpty || t.hasUpcomingDepartures))
         .toList();
   }
 
@@ -34,5 +34,40 @@ class TourService {
       return TourModel.fromJson(data);
     }
     throw const ApiException('Tour not found.');
+  }
+
+  /// Resolves full tour details (including day-by-day itinerary) for a booking detail item.
+  /// Works even when the booking payload only includes departureId or tourName.
+  Future<TourModel?> findTourForBooking({
+    int? tourId,
+    int? departureId,
+    String? tourName,
+  }) async {
+    if (tourId != null && tourId > 0) {
+      return getTourById(tourId);
+    }
+    final data = await _client.get(
+      ApiConstants.tours,
+      queryParameters: {
+        'pageSize': 500,
+        'includePast': true,
+      },
+    );
+    final allTours = ApiClient.extractList(data)
+        .whereType<Map<String, dynamic>>()
+        .map(TourModel.fromJson)
+        .toList();
+
+    TourModel? matched;
+    if (departureId != null && departureId > 0) {
+      matched = allTours.where((t) => t.departures.any((d) => d.departureId == departureId)).firstOrNull;
+    }
+    if (matched == null && tourName != null && tourName.trim().isNotEmpty) {
+      final needle = tourName.trim().toLowerCase();
+      matched = allTours.where((t) => t.tourName.trim().toLowerCase() == needle).firstOrNull ??
+          allTours.where((t) => t.tourName.toLowerCase().contains(needle)).firstOrNull;
+    }
+    if (matched == null) return null;
+    return getTourById(matched.tourId);
   }
 }

@@ -36,6 +36,7 @@ class TransportProvider extends ChangeNotifier {
 
   List<TransportSchedule> get filteredSchedules {
     final list = _allSchedules.where((s) {
+      if (s.isPast) return false;
       if (_vehicleType != 'All' &&
           !s.vehicleType.toLowerCase().contains(_vehicleType.toLowerCase())) {
         return false;
@@ -58,7 +59,12 @@ class TransportProvider extends ChangeNotifier {
       case 'price_desc':
         list.sort((a, b) => b.ticketPrice.compareTo(a.ticketPrice));
       case 'earliest':
-        list.sort((a, b) => a.departureTime.compareTo(b.departureTime));
+        list.sort((a, b) {
+          final dateCmp = (a.departureDate ?? DateTime(9999))
+              .compareTo(b.departureDate ?? DateTime(9999));
+          if (dateCmp != 0) return dateCmp;
+          return a.departureTime.compareTo(b.departureTime);
+        });
     }
     return list;
   }

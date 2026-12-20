@@ -174,5 +174,6 @@ namespace KarnelTravelGuide_BE.DTOs.Tour
         public decimal? MaxPrice { get; set; }
         public bool? IsFeatured { get; set; }
         public bool? IsOnSale { get; set; }
+        public bool IncludePast { get; set; } = false;
     }
 }

@@ -63,6 +63,11 @@ namespace KarnelTravelGuide_BE.Services.Impl
                             return ApiResult<BookingResponse>.Failure("DEPARTURE_NOT_FOUND", "Tour departure schedule not found.");
                         }
 
+                        if (dep.DepartureDate < DateOnly.FromDateTime(DateTime.Now))
+                        {
+                            return ApiResult<BookingResponse>.Failure("DEPARTURE_EXPIRED", "This tour departure date has already passed.");
+                        }
+
                         if (dep.BookedSlots + item.Quantity > dep.MaxSlots || dep.Status == "Sold Out" || dep.Status == "Hết chỗ")
                         {
                             return ApiResult<BookingResponse>.Failure("SLOTS_FULL", $"Only {dep.MaxSlots - dep.BookedSlots} slots remaining for this tour.");
@@ -92,6 +97,14 @@ namespace KarnelTravelGuide_BE.Services.Impl
                             return ApiResult<BookingResponse>.Failure("SCHEDULE_NOT_FOUND", "Transport schedule not found.");
                         }
 
+                        var nowLocal = DateTime.Now;
+                        var todayDate = DateOnly.FromDateTime(nowLocal);
+                        if (sched.DepartureDate < todayDate ||
+                            (sched.DepartureDate == todayDate && sched.DepartureTime < TimeOnly.FromDateTime(nowLocal)))
+                        {
+                            return ApiResult<BookingResponse>.Failure("SCHEDULE_EXPIRED", "This transport schedule has already departed.");
+                        }
+
                         if (sched.AvailableSeats < item.Quantity || sched.Status == "Sold Out" || sched.Status == "Hết chỗ")
                         {
                             return ApiResult<BookingResponse>.Failure("SEATS_FULL", $"Only {sched.AvailableSeats} seats remaining for this trip.");
@@ -109,6 +122,11 @@ namespace KarnelTravelGuide_BE.Services.Impl
                         if (!item.ServiceItemId.HasValue || !item.CheckInDate.HasValue || !item.CheckOutDate.HasValue)
                         {
                             return ApiResult<BookingResponse>.Failure("MISSING_HOTEL_INFO", "Please select a room and check-in/check-out dates.");
+                        }
+
+                        if (item.CheckInDate.Value < DateOnly.FromDateTime(DateTime.Now))
+                        {
+                            return ApiResult<BookingResponse>.Failure("PAST_CHECKIN_DATE", "Check-in date cannot be in the past.");
                         }
 
                         var room = await _context.ServiceItems.FindAsync(item.ServiceItemId.Value);

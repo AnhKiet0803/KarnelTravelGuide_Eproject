@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { tourService, money } from '../../services/tourService';
 import { addRecentlyViewed } from '../../utils/recentlyViewed';
+import { filterUpcomingDepartures } from '../../utils/dateFilters';
 import { trackExperienceView } from '../../api/aiApi';
 import RecommendedExperiences from '../../components/RecommendedExperiences';
 import '../../styles/tour-detail.css';
@@ -42,8 +43,9 @@ export default function TourDetailPage() {
                 if (mounted) {
                     setTour(current);
                     setAll(Array.isArray(items) ? items : []);
-                    if (current?.departures?.length > 0) {
-                        setSelectedDeparture(current.departures[0]);
+                    const upcoming = filterUpcomingDepartures(current?.departures);
+                    if (upcoming.length > 0) {
+                        setSelectedDeparture(upcoming[0]);
                     }
                 }
             })
@@ -63,7 +65,7 @@ export default function TourDetailPage() {
     }, [tour]);
 
     const itineraries = useMemo(() => (Array.isArray(tour?.itinerary) ? tour.itinerary : []), [tour]);
-    const departures = useMemo(() => (Array.isArray(tour?.departures) ? tour.departures : []), [tour]);
+    const departures = useMemo(() => filterUpcomingDepartures(tour?.departures), [tour]);
     const combos = useMemo(() => (Array.isArray(tour?.includedServicesList) ? tour.includedServicesList : []), [tour]);
     const spots = useMemo(() => (Array.isArray(tour?.tourSpots) ? tour.tourSpots : []), [tour]);
 
@@ -410,13 +412,24 @@ export default function TourDetailPage() {
                                 <span><i className="bi bi-check-circle-fill text-success me-1"></i> Secure global checkout via PayPal</span>
                             </div>
 
-                            <Link
-                                className="ktd-primary"
-                                to={bookingUrl}
-                                state={{ tourId: tour.id, tour, selectedDeparture, price: currentPrice }}
-                            >
-                                Proceed to Booking <i className="bi bi-arrow-right ms-1"></i>
-                            </Link>
+                            {departures.length > 0 && selectedDeparture ? (
+                                <Link
+                                    className="ktd-primary"
+                                    to={bookingUrl}
+                                    state={{ tourId: tour.id, tour, selectedDeparture, price: currentPrice }}
+                                >
+                                    Proceed to Booking <i className="bi bi-arrow-right ms-1"></i>
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="ktd-primary"
+                                    disabled
+                                    style={{ opacity: 0.6, cursor: 'not-allowed', width: '100%', border: 'none' }}
+                                >
+                                    No Upcoming Departures
+                                </button>
+                            )}
                         </div>
 
                         <div className="ktd-help">

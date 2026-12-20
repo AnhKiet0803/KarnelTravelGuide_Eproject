@@ -8,7 +8,7 @@ class TransportService {
   final ApiClient _client;
 
   Future<List<TransportSchedule>> getSchedules({
-    int pageSize = 500,
+    int pageSize = 1000,
   }) async {
     final data = await _client.get(
       ApiConstants.transportSchedules,
@@ -17,6 +17,7 @@ class TransportService {
     return ApiClient.extractList(data)
         .whereType<Map<String, dynamic>>()
         .map(TransportSchedule.fromJson)
+        .where((s) => s.isUpcoming)
         .toList();
   }
 

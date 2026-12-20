@@ -45,10 +45,23 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     super.dispose();
   }
 
+  Future<void> _openBookingDetails(String bookingCode) async {
+    final bookingProvider = context.read<BookingProvider>();
+    final isAuthenticated = context.read<AuthProvider>().isAuthenticated;
+    await Navigator.pushNamed(
+      context,
+      AppRoutes.voucher,
+      arguments: bookingCode,
+    );
+    if (mounted && isAuthenticated) {
+      bookingProvider.loadMyBookings();
+    }
+  }
+
   void _lookupVoucher() {
     final code = _lookupCtrl.text.trim();
     if (code.isEmpty) return;
-    Navigator.pushNamed(context, AppRoutes.voucher, arguments: code);
+    _openBookingDetails(code);
   }
 
   Future<void> _showCancelDialog(String bookingCode) async {
@@ -276,18 +289,34 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                                 const SizedBox(height: 10),
                                 Row(
                                   children: [
-                                    Expanded(
-                                      child: AppButton(
-                                        label: tr('view_evoucher'),
-                                        height: 38,
-                                        variant: AppButtonVariant.outline,
-                                        onPressed: () => Navigator.pushNamed(
-                                          context,
-                                          AppRoutes.voucher,
-                                          arguments: b.bookingCode,
+                                    if (b.canContinuePayPalPayment) ...[
+                                      Expanded(
+                                        child: AppButton(
+                                          label: tr('pay_now'),
+                                          height: 38,
+                                          variant: AppButtonVariant.secondary,
+                                          onPressed: () => _openBookingDetails(b.bookingCode),
                                         ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 8),
+                                      AppButton(
+                                        label: tr('details'),
+                                        fullWidth: false,
+                                        height: 38,
+                                        variant: AppButtonVariant.outline,
+                                        onPressed: () => _openBookingDetails(b.bookingCode),
+                                      ),
+                                    ] else
+                                      Expanded(
+                                        child: AppButton(
+                                          label: b.hasIssuedVoucher
+                                              ? tr('view_booking_voucher')
+                                              : tr('view_booking_details'),
+                                          height: 38,
+                                          variant: AppButtonVariant.outline,
+                                          onPressed: () => _openBookingDetails(b.bookingCode),
+                                        ),
+                                      ),
                                     if (b.isPending) ...[
                                       const SizedBox(width: 8),
                                       AppButton(

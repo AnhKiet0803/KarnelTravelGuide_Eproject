@@ -1,8 +1,10 @@
 import React, { useEffect, useState, useMemo } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { getMyBookings, getBookingById, cancelBooking } from '../api/bookingApi.js'
 import { createPaypalOrder } from '../api/paypalApi.js'
+import { getScheduleById } from '../api/transportApi.js'
+import { tourService } from '../services/tourService.js'
 import '../styles/bookings/MyBookings.css'
 
 const PAGE_SIZE = 8
@@ -93,6 +95,10 @@ export default function MyBookingsPage() {
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [payingCode, setPayingCode] = useState('')
+  const [itineraryLoading, setItineraryLoading] = useState(false)
+  const [resolvedTours, setResolvedTours] = useState([])
+  const [resolvedSchedules, setResolvedSchedules] = useState([])
+  const [openDays, setOpenDays] = useState({ 0: true })
 
   const [showCancelModal, setShowCancelModal] = useState(false)
   const [cancelTargetCode, setCancelTargetCode] = useState('')
@@ -136,6 +142,89 @@ export default function MyBookingsPage() {
     fetchVoucher()
     return () => { alive = false }
   }, [voucherParam])
+
+  // Load linked tour day-by-day itineraries & transport schedules for the opened Booking Details
+  useEffect(() => {
+    const details = selectedBooking?.details || []
+    if (!selectedBooking || details.length === 0) {
+      setResolvedTours([])
+      setResolvedSchedules([])
+      return
+    }
+    let alive = true
+    async function loadLinkedSchedules() {
+      setItineraryLoading(true)
+      setOpenDays({ 0: true })
+      try {
+        const tourDetails = details.filter(
+          (d) =>
+            String(d.serviceCategory || '').toUpperCase() === 'TOUR' ||
+            (!d.serviceCategory && String(selectedBooking.bookingType || '').toUpperCase() === 'TOUR')
+        )
+        const transportDetails = details.filter((d) =>
+          String(d.serviceCategory || '').toUpperCase().includes('TRANSPORT')
+        )
+
+        let cachedTours = null
+        const toursOut = []
+        const seenTourIds = new Set()
+
+        for (const d of tourDetails) {
+          try {
+            let targetTourId = d.tourId || d.TourId || null
+            if (!targetTourId) {
+              if (!cachedTours) {
+                cachedTours = await tourService.list().catch(() => [])
+              }
+              const byDep = d.departureId
+                ? cachedTours.find((t) =>
+                    (t.departures || []).some((dep) => Number(dep.DepartureId || dep.departureId) === Number(d.departureId))
+                  )
+                : null
+              const needle = String(d.tourName || d.itemName || '').trim().toLowerCase()
+              const byName =
+                !byDep && needle
+                  ? cachedTours.find((t) => String(t.title || t.TourName || '').trim().toLowerCase() === needle) ||
+                    cachedTours.find((t) => String(t.title || t.TourName || '').toLowerCase().includes(needle))
+                  : null
+              targetTourId = (byDep || byName)?.id || (byDep || byName)?.TourId || null
+            }
+            if (targetTourId && !seenTourIds.has(String(targetTourId))) {
+              seenTourIds.add(String(targetTourId))
+              const fullTour = await tourService.get(targetTourId)
+              if (fullTour) {
+                toursOut.push({ tour: fullTour, detail: d })
+              }
+            }
+          } catch {
+            // Skip if tour cannot be resolved
+          }
+        }
+
+        const schedulesOut = []
+        const seenSchedIds = new Set()
+        for (const d of transportDetails) {
+          if (!d.scheduleId || seenSchedIds.has(String(d.scheduleId))) continue
+          seenSchedIds.add(String(d.scheduleId))
+          try {
+            const sched = await getScheduleById(d.scheduleId)
+            if (sched) schedulesOut.push({ schedule: sched, detail: d })
+          } catch {
+            // Skip if schedule cannot be resolved
+          }
+        }
+
+        if (alive) {
+          setResolvedTours(toursOut)
+          setResolvedSchedules(schedulesOut)
+        }
+      } finally {
+        if (alive) setItineraryLoading(false)
+      }
+    }
+    loadLinkedSchedules()
+    return () => { alive = false }
+  }, [selectedBooking])
 
   useEffect(() => {
     setPage(1)
@@ -277,7 +366,7 @@ export default function MyBookingsPage() {
         <main className="ktb-page">
           <div className="ktb-container ktb-center-state">
             <div className="ktb-spinner" />
-            <p>Loading your official E-Voucher...</p>
+            <p>Loading booking details...</p>
           </div>
         </main>
       )
@@ -287,7 +376,7 @@ export default function MyBookingsPage() {
       return (
         <main className="ktb-page">
           <div className="ktb-container ktb-center-state">
-            <h2>E-Voucher not found</h2>
+            <h2>Booking details not found</h2>
             <p>{error || 'We could not find a reservation matching this reference code.'}</p>
             <button type="button" className="ktb-btn-primary" onClick={closeFullVoucherPage}>
               ← Back to My Bookings
@@ -311,7 +400,7 @@ export default function MyBookingsPage() {
             </button>
             <div className="ktb-detail-top-actions">
               <button type="button" className="ktb-btn-outline" onClick={() => window.print()}>
-                🖨️ Print E-Voucher
+                🖨️ Print Booking Details
               </button>
               {st === 'PENDING' && (
                 <>
@@ -344,10 +433,10 @@ export default function MyBookingsPage() {
 
           {/* Official E-Voucher Document Card */}
           <article className="ktb-voucher-sheet">
-            {/* Voucher Hero Banner */}
+            {/* Booking Details Hero Banner */}
             <header className="ktb-voucher-hero">
               <div>
-                <div className="ktb-voucher-kicker">KARNEL TRAVELS · OFFICIAL DIGITAL E-VOUCHER</div>
+                <div className="ktb-voucher-kicker">KARNEL TRAVELS · BOOKING DETAILS</div>
                 <h1>{selectedBooking.bookingCode}</h1>
                 <p>
                   Issued on {formatDateTime(selectedBooking.createdAt)} · {catMeta.icon} {catMeta.label}
@@ -445,6 +534,16 @@ export default function MyBookingsPage() {
                       <tr key={d.detailId || idx}>
                         <td>
                           <strong>{d.tourName || d.routeName || d.itemName || d.serviceCategory}</strong>
+                          {d.providerName && (
+                            <div className="text-muted small">{d.providerName}</div>
+                          )}
+                          {d.providerId && (
+                            <div className="mt-1 no-print">
+                              <Link to={`/services/${d.providerId}`} className="small text-primary text-decoration-none fw-semibold">
+                                View Property Details →
+                              </Link>
+                            </div>
+                          )}
                         </td>
                         <td>
                           <span className="ktb-mini-tag">{d.serviceCategory}</span>
@@ -452,7 +551,9 @@ export default function MyBookingsPage() {
                         <td>
                           {d.checkInDate
                             ? `${formatDisplayDate(d.checkInDate)}${d.checkOutDate ? ` → ${formatDisplayDate(d.checkOutDate)}` : ''}`
-                            : formatDisplayDate(selectedBooking.serviceStartDate)}
+                            : d.departureDate && d.returnDate
+                            ? `${formatDisplayDate(d.departureDate)} → ${formatDisplayDate(d.returnDate)}`
+                            : formatDisplayDate(d.departureDate || selectedBooking.serviceStartDate)}
                         </td>
                         <td className="num">× {d.quantity}</td>
                         <td className="num">{formatPrice(d.unitPrice)}</td>
@@ -465,6 +566,128 @@ export default function MyBookingsPage() {
                 </table>
               </div>
             </div>
+
+            {/* Trip Schedule & Day-by-Day Itinerary */}
+            {itineraryLoading && (
+              <div className="ktb-voucher-section">
+                <p className="text-muted small mb-0">Loading trip itinerary & schedule...</p>
+              </div>
+            )}
+
+            {!itineraryLoading && resolvedTours.map(({ tour, detail }, tIdx) => {
+              const itineraries = Array.isArray(tour.itinerary) ? tour.itinerary : []
+              const startStr = detail.departureDate || selectedBooking.serviceStartDate
+              const baseStart = startStr ? new Date(`${String(startStr).slice(0, 10)}T00:00:00`) : null
+              const validStart = baseStart && !Number.isNaN(baseStart.getTime()) ? baseStart : null
+
+              return (
+                <div className="ktb-voucher-section" key={`tour-itin-${tour.id || tIdx}`}>
+                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                      <h3 className="mb-1">Trip Schedule & Day-by-Day Itinerary</h3>
+                      <div className="small text-muted">
+                        <strong>{tour.title}</strong>
+                        {tour.DurationLabel ? ` · ${tour.DurationLabel}` : tour.duration ? ` · ${tour.duration} days` : ''}
+                        {tour.departure || tour.destination ? ` · ${tour.departure || 'Vietnam'} → ${tour.destination}` : ''}
+                      </div>
+                    </div>
+                    <Link to={`/tours/${tour.id}`} className="ktb-btn-outline no-print" style={{ textDecoration: 'none' }}>
+                      View Full Tour Details →
+                    </Link>
+                  </div>
+
+                  {itineraries.length > 0 ? (
+                    <div className="d-flex flex-column gap-2">
+                      {itineraries.map((day, dIdx) => {
+                        const key = `${tIdx}-${dIdx}`
+                        const isOpen = dIdx === 0 ? openDays[key] !== false : Boolean(openDays[key])
+                        const dayNum = Number(day.DayNumber || dIdx + 1)
+                        let dayDateText = ''
+                        if (validStart) {
+                          const dd = new Date(validStart)
+                          dd.setDate(dd.getDate() + (dayNum - 1))
+                          dayDateText = dd.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+                        }
+                        return (
+                          <div key={day.ItineraryId || dIdx} className="border rounded-3 bg-white overflow-hidden">
+                            <button
+                              type="button"
+                              className="w-100 d-flex align-items-center justify-content-between text-start px-3 py-2 bg-light border-0"
+                              onClick={() => setOpenDays((prev) => ({ ...prev, [key]: !isOpen }))}
+                            >
+                              <div>
+                                <strong className="text-dark">
+                                  Day {dayNum}{dayDateText ? ` (${dayDateText})` : ''}: {day.Title}
+                                </strong>
+                                {day.MealsIncluded && (
+                                  <div className="small text-muted">Meals: {day.MealsIncluded}</div>
+                                )}
+                              </div>
+                              <span className="fw-bold text-primary ms-2">{isOpen ? '−' : '+'}</span>
+                            </button>
+                            {isOpen && (
+                              <div className="p-3 small text-secondary" style={{ lineHeight: 1.65 }}>
+                                {day.Description || 'Guided sightseeing and curated activities along the itinerary.'}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="small text-muted mb-0">
+                      Open the tour page to view full itinerary and destination details.
+                    </p>
+                  )}
+
+                  {tour.Included && (
+                    <div className="mt-3 p-3 bg-light rounded-3 border">
+                      <div className="small fw-bold text-dark mb-1">Included Services</div>
+                      <div className="small text-secondary" style={{ whiteSpace: 'pre-line' }}>
+                        {tour.Included}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+
+            {!itineraryLoading && resolvedSchedules.map(({ schedule }, sIdx) => (
+              <div className="ktb-voucher-section" key={`sched-${schedule.scheduleId || sIdx}`}>
+                <h3 className="mb-2">Transport Schedule Details</h3>
+                <div className="ktb-voucher-grid">
+                  <div className="ktb-info-panel">
+                    <div className="ktb-info-row">
+                      <span>Route</span>
+                      <strong>
+                        {schedule.departureLocationName || 'Origin'} → {schedule.destinationLocationName || 'Destination'}
+                      </strong>
+                    </div>
+                    <div className="ktb-info-row">
+                      <span>Vehicle</span>
+                      <strong>{schedule.vehicleName || 'Karnel Express'} ({schedule.vehicleType || 'Coach'})</strong>
+                    </div>
+                    <div className="ktb-info-row">
+                      <span>Departure</span>
+                      <strong>
+                        {formatDisplayDate(schedule.departureDate)} · {String(schedule.departureTime || '').slice(0, 5)}
+                        {schedule.arrivalTime ? ` → ${String(schedule.arrivalTime).slice(0, 5)}` : ''}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="ktb-info-panel">
+                    <div className="ktb-info-row">
+                      <span>Pick-up Point</span>
+                      <strong>{schedule.pickupPoint || '—'}</strong>
+                    </div>
+                    <div className="ktb-info-row">
+                      <span>Drop-off Point</span>
+                      <strong>{schedule.dropoffPoint || '—'}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
 
             {/* Payment Breakdown */}
             <div className="ktb-voucher-summary">
@@ -732,7 +955,7 @@ export default function MyBookingsPage() {
                   <div className="ktb-card-foot">
                     <span className="ktb-foot-note">
                       {statusClass === 'CONFIRMED'
-                        ? 'Paid & finalized — non-cancellable. Present E-Voucher at check-in.'
+                        ? 'Paid & finalized — non-cancellable. Present your booking code at check-in.'
                         : statusClass === 'PENDING'
                         ? 'Held for 5 minutes — complete PayPal payment to confirm.'
                         : 'Reservation cancelled or payment window expired.'}
@@ -744,7 +967,7 @@ export default function MyBookingsPage() {
                         className="ktb-btn-outline"
                         onClick={() => openFullVoucherPage(b.bookingCode)}
                       >
-                        View E-Voucher →
+                        View Booking Details →
                       </button>
 
                       {statusClass === 'PENDING' && (

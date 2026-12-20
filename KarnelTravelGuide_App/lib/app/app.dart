@@ -116,6 +116,8 @@ class KarnelTravelApp extends StatelessWidget {
           create: (_) => BookingProvider(
             bookingService: bookingService,
             promotionService: promotionService,
+            tourService: tourService,
+            transportService: transportService,
           ),
         ),
         ChangeNotifierProvider(

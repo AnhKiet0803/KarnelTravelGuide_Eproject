@@ -67,11 +67,13 @@ public sealed class AiKarnelAssistantService
             }
         };
 
+        var todayPrompt = $"{SystemInstruction}\n\nCurrent local date in Vietnam (GMT+7): {DateTime.Now:yyyy-MM-dd}. Always resolve relative dates like 'tomorrow', 'next week', or '25/12' based on this date. When looking up a booking, always state the departure/service date, return date (if any), tour/service name, and status clearly.";
+
         var config = new GenAI.GenerateContentConfig
         {
             SystemInstruction = new GenAI.Content
             {
-                Parts = [new GenAI.Part { Text = SystemInstruction }]
+                Parts = [new GenAI.Part { Text = todayPrompt }]
             },
             Tools = [AiKarnelTools.All],
             Temperature = 0.2f,
@@ -153,7 +155,8 @@ public sealed class AiKarnelAssistantService
                 "searchTours" => await _fns.SearchToursAsync(
                     GetString(args, "keyword"),
                     GetString(args, "destination"),
-                    GetDecimal(args, "maxPriceUsd"), ct),
+                    GetDecimal(args, "maxPriceUsd"),
+                    GetString(args, "departureDate"), ct),
 
                 "searchStaysAndDining" => await _fns.SearchStaysAndDiningAsync(
                     GetString(args, "location"),
@@ -163,7 +166,8 @@ public sealed class AiKarnelAssistantService
 
                 "searchTransportSchedules" => await _fns.SearchTransportSchedulesAsync(
                     GetString(args, "fromLocation"),
-                    GetString(args, "toLocation"), ct),
+                    GetString(args, "toLocation"),
+                    GetString(args, "departureDate"), ct),
 
                 "searchTouristSpots" => await _fns.SearchTouristSpotsAsync(
                     GetString(args, "location"),
@@ -193,6 +197,7 @@ public sealed class AiKarnelAssistantService
         var lower = userMessage.ToLowerInvariant();
         string? dest = ExtractDestination(lower);
         decimal? maxPrice = ExtractPrice(lower);
+        string? requestedDate = ExtractDate(lower);
 
         // 1. Booking Code Lookup
         var bkMatch = System.Text.RegularExpressions.Regex.Match(userMessage, @"\b(BK[A-Z0-9\-]+)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -205,9 +210,32 @@ public sealed class AiKarnelAssistantService
             if (json.TryGetProperty("error", out var err))
                 return new AiAssistantResponse(err.GetString() ?? "Booking not found.", steps);
 
-            return new AiAssistantResponse(
-                $"Booking Details for {code}:\nBooking Status: {json.GetProperty("status").GetString()}\nPayment Status: {json.GetProperty("paymentStatus").GetString()}\nTotal Amount: ${json.GetProperty("finalAmount").GetDecimal():0.##} USD",
-                steps);
+            var lines = new List<string>
+            {
+                $"Booking Details for {code}:",
+                $"Departure / Service Date: {json.GetProperty("serviceStartDate").GetString()}",
+                $"Booking Status: {json.GetProperty("status").GetString()}",
+                $"Payment Status: {json.GetProperty("paymentStatus").GetString()}",
+                $"Total Amount: ${json.GetProperty("finalAmount").GetDecimal():0.##} USD"
+            };
+            if (json.TryGetProperty("items", out var itemsEl) && itemsEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var it in itemsEl.EnumerateArray())
+                {
+                    var tourName = it.TryGetProperty("tourName", out var tn) && tn.ValueKind == JsonValueKind.String ? tn.GetString() : null;
+                    var routeName = it.TryGetProperty("routeName", out var rn) && rn.ValueKind == JsonValueKind.String ? rn.GetString() : null;
+                    var stayItem = it.TryGetProperty("stayItem", out var si) && si.ValueKind == JsonValueKind.String ? si.GetString() : null;
+                    var depDate = it.TryGetProperty("departureDate", out var dd) && dd.ValueKind == JsonValueKind.String ? dd.GetString() : null;
+                    var retDate = it.TryGetProperty("returnDate", out var rd) && rd.ValueKind == JsonValueKind.String ? rd.GetString() : null;
+                    var depTime = it.TryGetProperty("departureTime", out var dt) && dt.ValueKind == JsonValueKind.String ? dt.GetString() : null;
+                    var label = tourName ?? routeName ?? stayItem ?? it.GetProperty("serviceType").GetString();
+                    var dateRange = depDate != null
+                        ? (retDate != null ? $"{depDate} → {retDate}" : (depTime != null ? $"{depDate} {depTime}" : depDate))
+                        : null;
+                    lines.Add($"\n• {label} (Qty: {it.GetProperty("quantity").GetInt32()})" + (dateRange != null ? $"\n  Schedule: {dateRange}" : ""));
+                }
+            }
+            return new AiAssistantResponse(string.Join("\n", lines), steps);
         }
 
         // 2. My Bookings
@@ -227,7 +255,7 @@ public sealed class AiKarnelAssistantService
             var idx = 1;
             foreach (var b in list.EnumerateArray())
             {
-                lines.Add($"\n{idx}. Booking Code: {b.GetProperty("bookingCode").GetString()}\nDate: {b.GetProperty("bookingDate").GetString()}\nStatus: {b.GetProperty("status").GetString()} | Payment: {b.GetProperty("paymentStatus").GetString()}\nTotal: ${b.GetProperty("finalAmount").GetDecimal():0.##} USD");
+                lines.Add($"\n{idx}. Booking Code: {b.GetProperty("bookingCode").GetString()}\nDeparture / Service Date: {b.GetProperty("serviceStartDate").GetString()}\nStatus: {b.GetProperty("status").GetString()} | Payment: {b.GetProperty("paymentStatus").GetString()}\nTotal: ${b.GetProperty("finalAmount").GetDecimal():0.##} USD");
                 idx++;
             }
             return new AiAssistantResponse(string.Join("\n", lines), steps);
@@ -256,18 +284,28 @@ public sealed class AiKarnelAssistantService
         // 4. Transport schedules
         if (lower.Contains("xe ") || lower.Contains("tuyến") || lower.Contains("limousine") || lower.Contains("bus") || lower.Contains("schedule") || lower.Contains("transport") || lower.Contains("vé xe") || lower.Contains("di chuyển"))
         {
-            steps.Add(new AiToolStep("searchTransportSchedules", new Dictionary<string, object?> { ["toLocation"] = dest }));
-            var res = await _fns.SearchTransportSchedulesAsync(null, dest, ct);
+            steps.Add(new AiToolStep("searchTransportSchedules", new Dictionary<string, object?>
+            {
+                ["toLocation"] = dest,
+                ["departureDate"] = requestedDate
+            }));
+            var res = await _fns.SearchTransportSchedulesAsync(null, dest, requestedDate, ct);
             var json = JsonSerializer.SerializeToElement(res, JsonOpts);
             var list = json.GetProperty("schedules");
             if (list.GetArrayLength() == 0)
-                return new AiAssistantResponse("No transport schedules found matching your requested route.", steps);
+            {
+                var note = json.TryGetProperty("note", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                return new AiAssistantResponse(note ?? "No upcoming transport schedules found matching your requested route.", steps);
+            }
 
-            var lines = new List<string> { "Available Transport Schedules:" };
+            var header = requestedDate != null && json.TryGetProperty("exactDateMatched", out var em) && !em.GetBoolean()
+                ? $"No exact trips on {requestedDate}. Nearest upcoming Transport Schedules:"
+                : "Available Upcoming Transport Schedules:";
+            var lines = new List<string> { header };
             var idx = 1;
             foreach (var s in list.EnumerateArray())
             {
-                lines.Add($"\n{idx}. {s.GetProperty("from").GetString()} → {s.GetProperty("to").GetString()}\nVehicle: {s.GetProperty("vehicleName").GetString()}\nDeparture Time: {s.GetProperty("departureTime").GetString()}\nTicket Price: ${s.GetProperty("priceUsd").GetDecimal():0.##} USD ({s.GetProperty("availableSeats").GetInt32()} seats available)");
+                lines.Add($"\n{idx}. {s.GetProperty("from").GetString()} → {s.GetProperty("to").GetString()}\nVehicle: {s.GetProperty("vehicleName").GetString()}\nDeparture: {s.GetProperty("departureDate").GetString()} at {s.GetProperty("departureTime").GetString()}\nTicket Price: ${s.GetProperty("priceUsd").GetDecimal():0.##} USD ({s.GetProperty("availableSeats").GetInt32()} seats available)");
                 idx++;
             }
             return new AiAssistantResponse(string.Join("\n", lines), steps);
@@ -303,9 +341,10 @@ public sealed class AiKarnelAssistantService
         steps.Add(new AiToolStep("searchTours", new Dictionary<string, object?>
         {
             ["destination"] = dest,
-            ["maxPriceUsd"] = maxPrice
+            ["maxPriceUsd"] = maxPrice,
+            ["departureDate"] = requestedDate
         }));
-        var tourRes = await _fns.SearchToursAsync(null, dest, maxPrice, ct);
+        var tourRes = await _fns.SearchToursAsync(null, dest, maxPrice, requestedDate, ct);
         var tourJson = JsonSerializer.SerializeToElement(tourRes, JsonOpts);
         var tours = tourJson.GetProperty("tours");
         if (tours.GetArrayLength() == 0)
@@ -366,6 +405,34 @@ public sealed class AiKarnelAssistantService
         var m = System.Text.RegularExpressions.Regex.Match(lower, @"(\d+)\s*(usd|\$|đô)");
         if (m.Success && decimal.TryParse(m.Groups[1].Value, out var val))
             return val;
+        return null;
+    }
+
+    private static string? ExtractDate(string lower)
+    {
+        // Match YYYY-MM-DD
+        var iso = System.Text.RegularExpressions.Regex.Match(lower, @"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b");
+        if (iso.Success &&
+            int.TryParse(iso.Groups[1].Value, out var y1) &&
+            int.TryParse(iso.Groups[2].Value, out var m1) &&
+            int.TryParse(iso.Groups[3].Value, out var d1))
+        {
+            try { return new DateOnly(y1, m1, d1).ToString("yyyy-MM-dd"); } catch { }
+        }
+
+        // Match DD/MM/YYYY or DD-MM-YYYY or DD/MM
+        var dmy = System.Text.RegularExpressions.Regex.Match(lower, @"\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](20\d{2}))?\b");
+        if (dmy.Success &&
+            int.TryParse(dmy.Groups[1].Value, out var d2) &&
+            int.TryParse(dmy.Groups[2].Value, out var m2))
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var y2 = dmy.Groups[3].Success && int.TryParse(dmy.Groups[3].Value, out var parsedY)
+                ? parsedY
+                : (m2 < today.Month ? today.Year + 1 : today.Year);
+            try { return new DateOnly(y2, m2, d2).ToString("yyyy-MM-dd"); } catch { }
+        }
+
         return null;
     }
 

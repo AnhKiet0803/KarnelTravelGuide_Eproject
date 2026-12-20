@@ -14,10 +14,13 @@ namespace KarnelTravelGuide_BE.Repositories.Impl
 
         public async Task<PagedResult<TourPackage>> GetToursPagedAsync(TourQueryParameters parameters)
         {
+            var today = DateOnly.FromDateTime(DateTime.Now);
             var query = DbSet
                 .Include(t => t.DepartureLocation)
                 .Include(t => t.DestinationLocation)
-                .Include(t => t.Departures)
+                .Include(t => t.Departures
+                    .Where(d => parameters.IncludePast || d.DepartureDate >= today)
+                    .OrderBy(d => d.DepartureDate))
                 .AsNoTracking();
 
             if (!string.IsNullOrWhiteSpace(parameters.Keyword))
@@ -74,6 +77,7 @@ namespace KarnelTravelGuide_BE.Repositories.Impl
 
         public async Task<TourPackage?> GetTourDetailAsync(int tourId)
         {
+            var today = DateOnly.FromDateTime(DateTime.Now);
             return await DbSet
                 .Include(t => t.DepartureLocation)
                 .Include(t => t.DestinationLocation)
@@ -84,18 +88,23 @@ namespace KarnelTravelGuide_BE.Repositories.Impl
                     .ThenInclude(s => s.Provider)
                 .Include(t => t.IncludedServicesList)
                     .ThenInclude(s => s.Vehicle)
-                .Include(t => t.Departures)
+                .Include(t => t.Departures
+                    .Where(d => d.DepartureDate >= today)
+                    .OrderBy(d => d.DepartureDate))
                 .FirstOrDefaultAsync(t => t.TourId == tourId);
         }
 
         public async Task<TourPackage?> GetTourByCodeAsync(string tourCode)
         {
+            var today = DateOnly.FromDateTime(DateTime.Now);
             var normalized = tourCode.Trim().ToUpper();
             return await DbSet
                 .Include(t => t.DepartureLocation)
                 .Include(t => t.DestinationLocation)
                 .Include(t => t.Itineraries)
-                .Include(t => t.Departures)
+                .Include(t => t.Departures
+                    .Where(d => d.DepartureDate >= today)
+                    .OrderBy(d => d.DepartureDate))
                 .FirstOrDefaultAsync(t => t.TourCode.ToUpper() == normalized);
         }
 
@@ -111,8 +120,9 @@ namespace KarnelTravelGuide_BE.Repositories.Impl
 
         public async Task<List<TourDeparture>> GetDeparturesByTourIdAsync(int tourId)
         {
+            var today = DateOnly.FromDateTime(DateTime.Now);
             return await Context.TourDepartures
-                .Where(d => d.TourId == tourId)
+                .Where(d => d.TourId == tourId && d.DepartureDate >= today)
                 .OrderBy(d => d.DepartureDate)
                 .AsNoTracking()
                 .ToListAsync();

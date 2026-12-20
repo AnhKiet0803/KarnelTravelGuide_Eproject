@@ -222,6 +222,8 @@ export default function Promotions() {
                 .toLocaleLowerCase()
                 .includes(needle);
 
+            if (offer.status === 'expired') return false;
+
             const matchStatus =
                 showUnavailable || offer.status === 'active';
 

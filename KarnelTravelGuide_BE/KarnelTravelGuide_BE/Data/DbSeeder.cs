@@ -7,13 +7,6 @@ using KarnelTravelGuide_BE.Entities;
 
 namespace KarnelTravelGuide_BE.Data
 {
-    /// <summary>
-    /// Seeds a fresh database for local development:
-    ///   1. User accounts from KarnelTravelGuideAccount.json (passwords hashed with IPasswordHasher).
-    ///   2. Catalog data from KarnelTravelGuide_SeedData.sql (locations, spots, providers, tours...).
-    /// Each step only runs when its target tables are empty, so re-running is safe.
-    /// Users are seeded first because the SQL seed's Feedbacks rows reference user_id 2-4.
-    /// </summary>
     public static class DbSeeder
     {
         private const string AccountFileName = "KarnelTravelGuideAccount.json";
@@ -78,8 +71,6 @@ namespace KarnelTravelGuide_BE.Data
                 var username = account.Username.Trim();
                 var email = account.Email?.Trim() ?? string.Empty;
 
-                // Placeholder values such as "EMAIL_CỦA_BẠN..." are not valid addresses and
-                // would be mangled by the VARCHAR column; use a non-routable address instead.
                 if (!emailValidator.IsValid(email) || email.Any(c => c > 127))
                 {
                     var fallback = $"{username}@example.com";
@@ -107,8 +98,6 @@ namespace KarnelTravelGuide_BE.Data
                 };
                 user.PasswordHash = passwordHasher.HashPassword(user, account.Password);
 
-                // Save one at a time so identity values follow the file order
-                // (the SQL seed's Feedbacks rows rely on user_id 2, 3, 4).
                 context.Users.Add(user);
                 await context.SaveChangesAsync();
             }
@@ -138,10 +127,8 @@ namespace KarnelTravelGuide_BE.Data
             foreach (var batch in batches)
             {
                 var trimmed = batch.Trim();
-                // Ignore leading "-- comment" lines so a header comment does not hide a USE statement.
                 var code = Regex.Replace(trimmed, @"\A(?:\s*--[^\n]*\n)*", string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(code)) continue;
-                // The connection string already selects the database; never switch to another one.
                 if (code.StartsWith("USE ", StringComparison.OrdinalIgnoreCase)) continue;
                 if (code.StartsWith("SET NOCOUNT", StringComparison.OrdinalIgnoreCase)) continue;
 
@@ -166,9 +153,6 @@ namespace KarnelTravelGuide_BE.Data
             }
         }
 
-        /// <summary>
-        /// Seed files live in the KarnelTravelGuide_BE folder, one level above the project.
-        /// </summary>
         private static string? FindSeedFile(string fileName)
         {
             var currentDirectory = Directory.GetCurrentDirectory();

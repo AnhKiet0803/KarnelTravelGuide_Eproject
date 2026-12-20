@@ -90,10 +90,15 @@ namespace KarnelTravelGuide_BE.DTOs.Booking
         public int BookingId { get; set; }
         public string ServiceCategory { get; set; } = string.Empty;
         public int? DepartureId { get; set; }
+        public int? TourId { get; set; }
         public string? TourName { get; set; }
+        public DateOnly? DepartureDate { get; set; }
+        public DateOnly? ReturnDate { get; set; }
         public int? ScheduleId { get; set; }
         public string? RouteName { get; set; }
         public int? ServiceItemId { get; set; }
+        public int? ProviderId { get; set; }
+        public string? ProviderName { get; set; }
         public string? ItemName { get; set; }
         public DateOnly? CheckInDate { get; set; }
         public DateOnly? CheckOutDate { get; set; }

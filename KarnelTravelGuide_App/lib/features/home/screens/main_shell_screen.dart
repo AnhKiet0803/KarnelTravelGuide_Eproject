@@ -101,12 +101,56 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ProfileScreen(embedded: true),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => AssistantSheet.show(context),
-        backgroundColor: AppColors.secondary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.auto_awesome_rounded, size: 20),
-        label: Text(tr('ask_ai'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      floatingActionButton: Tooltip(
+        message: tr('ask_ai'),
+        child: GestureDetector(
+          onTap: () => AssistantSheet.show(context),
+          child: SizedBox(
+            width: 62,
+            height: 62,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFD5F9FA),
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x590E7C86),
+                        blurRadius: 18,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/karnel-AI.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0, -0.15),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 2,
+                  bottom: 2,
+                  child: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF22C55E),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2.2),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,

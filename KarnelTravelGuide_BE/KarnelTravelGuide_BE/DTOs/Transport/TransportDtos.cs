@@ -93,5 +93,6 @@ namespace KarnelTravelGuide_BE.DTOs.Transport
         public int? DepartureLocationId { get; set; }
         public int? DestinationLocationId { get; set; }
         public DateOnly? DepartureDate { get; set; }
+        public bool IncludePast { get; set; } = false;
     }
 }

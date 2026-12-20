@@ -6,16 +6,20 @@ namespace KarnelTravelGuide_BE.Assistant;
 public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
 {
     public async Task<object> SearchToursAsync(
-        string? keyword, string? destination, decimal? maxPriceUsd, CancellationToken ct)
+        string? keyword, string? destination, decimal? maxPriceUsd, string? departureDate = null, CancellationToken ct = default)
     {
-        var query = db.TourPackages
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        DateOnly? requestedDate = TryParseDate(departureDate);
+
+        var baseQuery = db.TourPackages
             .AsNoTracking()
-            .Where(t => t.IsActive);
+            .Where(t => t.IsActive &&
+                        t.Departures.Any(d => d.DepartureDate >= today && d.MaxSlots > d.BookedSlots && d.Status != "Sold Out"));
 
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var kw = keyword.Trim();
-            query = query.Where(t =>
+            baseQuery = baseQuery.Where(t =>
                 t.TourName.Contains(kw) ||
                 (t.ShortIntro != null && t.ShortIntro.Contains(kw)) ||
                 (t.OverviewDescription != null && t.OverviewDescription.Contains(kw)));
@@ -24,7 +28,7 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
         if (!string.IsNullOrWhiteSpace(destination))
         {
             var dest = destination.Trim();
-            query = query.Where(t =>
+            baseQuery = baseQuery.Where(t =>
                 t.TourName.Contains(dest) ||
                 (t.ShortIntro != null && t.ShortIntro.Contains(dest)) ||
                 (t.DestinationLocation != null && t.DestinationLocation.LocationName.Contains(dest)) ||
@@ -32,7 +36,35 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
         }
 
         if (maxPriceUsd is > 0)
-            query = query.Where(t => t.StandardPrice <= maxPriceUsd.Value);
+            baseQuery = baseQuery.Where(t => t.StandardPrice <= maxPriceUsd.Value);
+
+        var query = baseQuery;
+        var exactDateMatched = true;
+        if (requestedDate.HasValue)
+        {
+            if (requestedDate.Value < today)
+            {
+                return new
+                {
+                    count = 0,
+                    exactDateMatched = false,
+                    requestedDate = requestedDate.Value.ToString("yyyy-MM-dd"),
+                    note = $"The requested date ({requestedDate.Value:yyyy-MM-dd}) is in the past. Today is {today:yyyy-MM-dd}.",
+                    tours = Array.Empty<object>()
+                };
+            }
+
+            var exactQuery = baseQuery.Where(t =>
+                t.Departures.Any(d => d.DepartureDate == requestedDate.Value && d.MaxSlots > d.BookedSlots && d.Status != "Sold Out"));
+            if (await exactQuery.AnyAsync(ct))
+            {
+                query = exactQuery;
+            }
+            else
+            {
+                exactDateMatched = false;
+            }
+        }
 
         var items = await query
             .OrderBy(t => t.StandardPrice)
@@ -44,15 +76,17 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
                 t.TourName,
                 t.DurationDays,
                 t.DurationLabel,
+                DepartureCity = t.DepartureLocation != null ? t.DepartureLocation.LocationName : null,
                 Destination = t.DestinationLocation != null ? t.DestinationLocation.LocationName : null,
                 BasePriceUsd = t.StandardPrice,
                 UpcomingDepartures = t.Departures
-                    .Where(d => d.MaxSlots > d.BookedSlots && d.Status != "Sold Out")
+                    .Where(d => d.DepartureDate >= today && d.MaxSlots > d.BookedSlots && d.Status != "Sold Out")
                     .OrderBy(d => d.DepartureDate)
-                    .Take(3)
+                    .Take(5)
                     .Select(d => new
                     {
                         DepartureDate = d.DepartureDate.ToString("yyyy-MM-dd"),
+                        ReturnDate = d.ReturnDate.ToString("yyyy-MM-dd"),
                         AvailableSeats = d.MaxSlots - d.BookedSlots,
                         PriceUsd = d.PriceOverride ?? t.StandardPrice
                     })
@@ -60,7 +94,13 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
             })
             .ToListAsync(ct);
 
-        return new { count = items.Count, tours = items };
+        return new
+        {
+            count = items.Count,
+            requestedDate = requestedDate?.ToString("yyyy-MM-dd"),
+            exactDateMatched,
+            tours = items
+        };
     }
 
     public async Task<object> SearchStaysAndDiningAsync(
@@ -123,16 +163,35 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
     }
 
     public async Task<object> SearchTransportSchedulesAsync(
-        string? fromLocation, string? toLocation, CancellationToken ct)
+        string? fromLocation, string? toLocation, string? departureDate = null, CancellationToken ct = default)
     {
-        var query = db.Schedules
+        var nowLocal = DateTime.Now;
+        var today = DateOnly.FromDateTime(nowLocal);
+        var nowTime = TimeOnly.FromDateTime(nowLocal);
+        DateOnly? requestedDate = TryParseDate(departureDate);
+
+        if (requestedDate.HasValue && requestedDate.Value < today)
+        {
+            return new
+            {
+                count = 0,
+                exactDateMatched = false,
+                requestedDate = requestedDate.Value.ToString("yyyy-MM-dd"),
+                note = $"The requested travel date ({requestedDate.Value:yyyy-MM-dd}) is in the past. Today is {today:yyyy-MM-dd}.",
+                schedules = Array.Empty<object>()
+            };
+        }
+
+        var baseQuery = db.Schedules
             .AsNoTracking()
-            .Where(s => s.Status == "Available" && s.AvailableSeats > 0);
+            .Where(s => s.Status == "Available" &&
+                        s.AvailableSeats > 0 &&
+                        (s.DepartureDate > today || (s.DepartureDate == today && s.DepartureTime >= nowTime)));
 
         if (!string.IsNullOrWhiteSpace(fromLocation))
         {
             var from = fromLocation.Trim();
-            query = query.Where(s =>
+            baseQuery = baseQuery.Where(s =>
                 (s.Route != null && s.Route.DepartureLocation != null && s.Route.DepartureLocation.LocationName.Contains(from)) ||
                 s.PickupPoint.Contains(from));
         }
@@ -140,14 +199,31 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
         if (!string.IsNullOrWhiteSpace(toLocation))
         {
             var to = toLocation.Trim();
-            query = query.Where(s =>
+            baseQuery = baseQuery.Where(s =>
                 (s.Route != null && s.Route.DestinationLocation != null && s.Route.DestinationLocation.LocationName.Contains(to)) ||
                 s.DropoffPoint.Contains(to));
         }
 
+        var query = baseQuery;
+        var exactDateMatched = true;
+        if (requestedDate.HasValue)
+        {
+            var exactQuery = baseQuery.Where(s => s.DepartureDate == requestedDate.Value);
+            if (await exactQuery.AnyAsync(ct))
+            {
+                query = exactQuery;
+            }
+            else
+            {
+                exactDateMatched = false;
+            }
+        }
+
         var items = await query
-            .OrderBy(s => s.TicketPrice)
-            .Take(5)
+            .OrderBy(s => s.DepartureDate)
+            .ThenBy(s => s.DepartureTime)
+            .ThenBy(s => s.TicketPrice)
+            .Take(6)
             .Select(s => new
             {
                 s.ScheduleId,
@@ -162,12 +238,20 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
                 DepartureDate = s.DepartureDate.ToString("yyyy-MM-dd"),
                 DepartureTime = s.DepartureTime.ToString("HH:mm"),
                 ArrivalTime = s.ArrivalTime.HasValue ? s.ArrivalTime.Value.ToString("HH:mm") : null,
+                s.PickupPoint,
+                s.DropoffPoint,
                 PriceUsd = s.TicketPrice,
                 s.AvailableSeats
             })
             .ToListAsync(ct);
 
-        return new { count = items.Count, schedules = items };
+        return new
+        {
+            count = items.Count,
+            requestedDate = requestedDate?.ToString("yyyy-MM-dd"),
+            exactDateMatched,
+            schedules = items
+        };
     }
 
     public async Task<object> SearchTouristSpotsAsync(
@@ -211,10 +295,10 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
 
     public async Task<object> GetActivePromotionsAsync(CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var promos = await db.Promotions
             .AsNoTracking()
-            .Where(p => p.IsActive && p.EndDate >= now)
+            .Where(p => p.IsActive && p.EndDate >= now && (!p.MaxUsageSlots.HasValue || p.UsedSlots < p.MaxUsageSlots.Value))
             .OrderByDescending(p => p.DiscountValue)
             .Take(5)
             .Select(p => new
@@ -235,10 +319,10 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
     public async Task<object> GetMyBookingsAsync(int? customerId, int days, CancellationToken ct)
     {
         if (customerId is null)
-            return new { error = "You are not logged in. Please log in or provide your booking code to look up your reservation.." };
+            return new { error = "You are not logged in. Please log in or provide your booking code to look up your reservation." };
 
         days = Math.Clamp(days <= 0 ? 60 : days, 1, 180);
-        var since = DateTime.UtcNow.AddDays(-days);
+        var since = DateTime.Now.AddDays(-days);
 
         var bookings = await db.Bookings
             .AsNoTracking()
@@ -248,8 +332,11 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
             .Select(b => new
             {
                 b.BookingCode,
+                b.BookingType,
+                ServiceStartDate = b.ServiceStartDate.ToString("yyyy-MM-dd"),
                 BookingDate = b.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
                 Status = b.BookingStatus,
+                b.PaymentMethod,
                 b.PaymentStatus,
                 FinalAmount = b.TotalAmount,
                 Items = b.BookingDetails.Select(d => new
@@ -258,7 +345,19 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
                     d.Quantity,
                     d.UnitPrice,
                     TourName = d.Departure != null && d.Departure.Tour != null ? d.Departure.Tour.TourName : null,
-                    StayItem = d.ServiceItem != null ? d.ServiceItem.ItemName : null
+                    Duration = d.Departure != null && d.Departure.Tour != null ? d.Departure.Tour.DurationLabel : null,
+                    DepartureDate = d.Departure != null
+                        ? d.Departure.DepartureDate.ToString("yyyy-MM-dd")
+                        : (d.Schedule != null ? d.Schedule.DepartureDate.ToString("yyyy-MM-dd") : null),
+                    ReturnDate = d.Departure != null ? d.Departure.ReturnDate.ToString("yyyy-MM-dd") : null,
+                    RouteName = d.Schedule != null && d.Schedule.Route != null && d.Schedule.Route.DepartureLocation != null && d.Schedule.Route.DestinationLocation != null
+                        ? d.Schedule.Route.DepartureLocation.LocationName + " - " + d.Schedule.Route.DestinationLocation.LocationName
+                        : null,
+                    DepartureTime = d.Schedule != null ? d.Schedule.DepartureTime.ToString("HH:mm") : null,
+                    ProviderName = d.ServiceItem != null && d.ServiceItem.Provider != null ? d.ServiceItem.Provider.ProviderName : null,
+                    StayItem = d.ServiceItem != null ? d.ServiceItem.ItemName : null,
+                    CheckIn = d.CheckInDate.HasValue ? d.CheckInDate.Value.ToString("yyyy-MM-dd") : null,
+                    CheckOut = d.CheckOutDate.HasValue ? d.CheckOutDate.Value.ToString("yyyy-MM-dd") : null
                 }).ToList()
             })
             .ToListAsync(ct);
@@ -272,26 +371,56 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
         if (string.IsNullOrWhiteSpace(bookingCode))
             return new { error = "Please provide the booking code." };
 
-        var code = bookingCode.Trim();
+        var code = bookingCode.Trim().ToUpper();
         var booking = await db.Bookings
             .AsNoTracking()
-            .Where(b => b.BookingCode == code)
+            .Where(b => b.BookingCode.ToUpper() == code)
             .Select(b => new
             {
                 b.UserId,
                 b.BookingCode,
+                b.BookingType,
+                ServiceStartDate = b.ServiceStartDate.ToString("yyyy-MM-dd"),
                 BookingDate = b.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
                 Status = b.BookingStatus,
+                b.PaymentMethod,
                 b.PaymentStatus,
                 b.SubtotalAmount,
                 b.DiscountAmount,
                 FinalAmount = b.TotalAmount,
                 ContactName = b.CustomerName,
+                b.Notes,
                 Items = b.BookingDetails.Select(d => new
                 {
                     ServiceType = d.ServiceCategory,
                     d.Quantity,
                     d.UnitPrice,
+                    TourName = d.Departure != null && d.Departure.Tour != null ? d.Departure.Tour.TourName : null,
+                    Duration = d.Departure != null && d.Departure.Tour != null ? d.Departure.Tour.DurationLabel : null,
+                    DepartureDate = d.Departure != null
+                        ? d.Departure.DepartureDate.ToString("yyyy-MM-dd")
+                        : (d.Schedule != null ? d.Schedule.DepartureDate.ToString("yyyy-MM-dd") : null),
+                    ReturnDate = d.Departure != null ? d.Departure.ReturnDate.ToString("yyyy-MM-dd") : null,
+                    Itineraries = d.Departure != null && d.Departure.Tour != null
+                        ? d.Departure.Tour.Itineraries
+                            .OrderBy(it => it.DayNumber)
+                            .Select(it => new
+                            {
+                                it.DayNumber,
+                                it.Title,
+                                it.MealsIncluded
+                            })
+                            .ToList()
+                        : null,
+                    RouteName = d.Schedule != null && d.Schedule.Route != null && d.Schedule.Route.DepartureLocation != null && d.Schedule.Route.DestinationLocation != null
+                        ? d.Schedule.Route.DepartureLocation.LocationName + " - " + d.Schedule.Route.DestinationLocation.LocationName
+                        : null,
+                    VehicleName = d.Schedule != null && d.Schedule.Vehicle != null ? d.Schedule.Vehicle.VehicleName : null,
+                    DepartureTime = d.Schedule != null ? d.Schedule.DepartureTime.ToString("HH:mm") : null,
+                    PickupPoint = d.Schedule != null ? d.Schedule.PickupPoint : null,
+                    DropoffPoint = d.Schedule != null ? d.Schedule.DropoffPoint : null,
+                    ProviderName = d.ServiceItem != null && d.ServiceItem.Provider != null ? d.ServiceItem.Provider.ProviderName : null,
+                    StayItem = d.ServiceItem != null ? d.ServiceItem.ItemName : null,
                     CheckIn = d.CheckInDate.HasValue ? d.CheckInDate.Value.ToString("yyyy-MM-dd") : null,
                     CheckOut = d.CheckOutDate.HasValue ? d.CheckOutDate.Value.ToString("yyyy-MM-dd") : null
                 }).ToList()
@@ -299,7 +428,7 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
             .FirstOrDefaultAsync(ct);
 
         if (booking is null)
-            return new { error = $"No booking found with the code{code}." };
+            return new { error = $"No booking found with the code {code}." };
 
         if (customerId is not null && booking.UserId is not null && booking.UserId != customerId.Value)
             return new { error = "This booking does not belong to the account you are currently logged into." };
@@ -307,11 +436,22 @@ public sealed class AiKarnelFunctions(KarnelTravelGuideDbContext db)
         return new
         {
             booking.BookingCode,
+            booking.BookingType,
+            booking.ServiceStartDate,
             booking.BookingDate,
             booking.Status,
+            booking.PaymentMethod,
             booking.PaymentStatus,
             booking.FinalAmount,
+            booking.ContactName,
+            booking.Notes,
             booking.Items
         };
+    }
+
+    private static DateOnly? TryParseDate(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return DateOnly.TryParse(raw.Trim(), out var d) ? d : null;
     }
 }

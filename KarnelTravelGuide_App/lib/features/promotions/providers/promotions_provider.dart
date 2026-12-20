@@ -32,6 +32,7 @@ class PromotionsProvider extends ChangeNotifier {
   List<PromotionModel> get filteredPromotions {
     final q = _keyword.trim().toLowerCase();
     return _all.where((p) {
+      if (p.liveStatus == 'Expired') return false;
       if (!_showInactive && p.liveStatus != 'Active') return false;
       if (_category != 'ALL') {
         final target = p.targetType.toUpperCase();

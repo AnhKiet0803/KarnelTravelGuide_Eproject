@@ -286,22 +286,33 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
                                                   fullWidth: false,
                                                   height: 38,
                                                   pill: true,
-                                                  onPressed: () {
-                                                    final matchedTour = provider.tourForPromo(promo);
-                                                    Navigator.pushNamed(
-                                                      context,
-                                                      AppRoutes.booking,
-                                                      arguments: {
-                                                        'type': (promo.targetType.contains('PROVIDER') || promo.targetType.contains('HOTEL'))
-                                                            ? 'HOTEL'
-                                                            : (promo.targetType.contains('SCHEDULE') || promo.targetType.contains('TRANSPORT'))
-                                                                ? 'TRANSPORT'
-                                                                : 'TOUR',
-                                                        'tour': ?matchedTour,
-                                                        'promoCode': promo.promoCode,
-                                                      },
-                                                    );
-                                                  },
+                                                  onPressed: promo.liveStatus == 'Active'
+                                                      ? () {
+                                                          final matchedTour = provider.tourForPromo(promo);
+                                                          final bookingType = (promo.targetType.contains('PROVIDER') || promo.targetType.contains('HOTEL'))
+                                                              ? 'HOTEL'
+                                                              : (promo.targetType.contains('SCHEDULE') || promo.targetType.contains('TRANSPORT'))
+                                                                  ? 'TRANSPORT'
+                                                                  : 'TOUR';
+                                                          if (bookingType == 'TOUR' && matchedTour != null && !matchedTour.hasUpcomingDepartures) {
+                                                            ScaffoldMessenger.of(context).showSnackBar(
+                                                              SnackBar(content: Text(tr('no_upcoming_departures'))),
+                                                            );
+                                                            return;
+                                                          }
+                                                          final upcomingDep = matchedTour?.upcomingDepartures.firstOrNull;
+                                                          Navigator.pushNamed(
+                                                            context,
+                                                            AppRoutes.booking,
+                                                            arguments: {
+                                                              'type': bookingType,
+                                                              'tour': ?matchedTour,
+                                                              'departure': ?upcomingDep,
+                                                              'promoCode': promo.promoCode,
+                                                            },
+                                                          );
+                                                        }
+                                                      : null,
                                                 ),
                                               ],
                                             ),

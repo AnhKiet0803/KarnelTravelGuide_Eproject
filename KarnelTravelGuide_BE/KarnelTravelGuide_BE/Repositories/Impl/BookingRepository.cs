@@ -32,6 +32,7 @@ namespace KarnelTravelGuide_BE.Repositories.Impl
                             .ThenInclude(r => r!.DestinationLocation)
                 .Include(b => b.BookingDetails)
                     .ThenInclude(d => d.ServiceItem)
+                        .ThenInclude(si => si!.Provider)
                 .FirstOrDefaultAsync(b => b.BookingCode.ToUpper() == normalized);
         }
 

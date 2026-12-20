@@ -11,8 +11,13 @@ class BookingDetailItem {
     this.checkInDate,
     this.checkOutDate,
     this.departureId,
+    this.tourId,
+    this.departureDate,
+    this.returnDate,
     this.scheduleId,
     this.serviceItemId,
+    this.providerId,
+    this.providerName = '',
   });
 
   final int detailId;
@@ -24,28 +29,46 @@ class BookingDetailItem {
   final DateTime? checkInDate;
   final DateTime? checkOutDate;
   final int? departureId;
+  final int? tourId;
+  final DateTime? departureDate;
+  final DateTime? returnDate;
   final int? scheduleId;
   final int? serviceItemId;
+  final int? providerId;
+  final String providerName;
 
   factory BookingDetailItem.fromJson(Map<String, dynamic> json) {
     final qty = AppHelpers.toInt(json['quantity'], 1);
     final unit = AppHelpers.toDouble(json['unitPrice'] ?? json['price']);
     final sub = json['subtotal'] != null
         ? AppHelpers.toDouble(json['subtotal'])
-        : (json['totalPrice'] != null ? AppHelpers.toDouble(json['totalPrice']) : unit * qty);
+        : (json['lineTotal'] != null
+            ? AppHelpers.toDouble(json['lineTotal'])
+            : (json['totalPrice'] != null ? AppHelpers.toDouble(json['totalPrice']) : unit * qty));
 
     return BookingDetailItem(
-      detailId: AppHelpers.toInt(json['bookingDetailId'] ?? json['id']),
+      detailId: AppHelpers.toInt(json['bookingDetailId'] ?? json['detailId'] ?? json['id']),
       serviceCategory: (json['serviceCategory'] ?? '').toString(),
-      itemName: (json['itemName'] ?? json['serviceName'] ?? json['tourName'] ?? json['description'] ?? 'Travel Service').toString(),
+      itemName: (json['itemName'] ??
+              json['serviceName'] ??
+              json['tourName'] ??
+              json['routeName'] ??
+              json['description'] ??
+              'Travel Service')
+          .toString(),
       quantity: qty,
       unitPrice: unit,
       subtotal: sub,
       checkInDate: AppHelpers.tryParseDate(json['checkInDate']),
       checkOutDate: AppHelpers.tryParseDate(json['checkOutDate']),
       departureId: json['departureId'] != null ? AppHelpers.toInt(json['departureId']) : null,
+      tourId: json['tourId'] != null ? AppHelpers.toInt(json['tourId']) : null,
+      departureDate: AppHelpers.tryParseDate(json['departureDate']),
+      returnDate: AppHelpers.tryParseDate(json['returnDate']),
       scheduleId: json['scheduleId'] != null ? AppHelpers.toInt(json['scheduleId']) : null,
       serviceItemId: json['serviceItemId'] != null ? AppHelpers.toInt(json['serviceItemId']) : null,
+      providerId: json['providerId'] != null ? AppHelpers.toInt(json['providerId']) : null,
+      providerName: (json['providerName'] ?? '').toString(),
     );
   }
 }
@@ -67,6 +90,7 @@ class BookingModel {
     this.discountAmount = 0,
     this.promoCode = '',
     this.notes = '',
+    this.holdExpiresAt,
     this.holdSecondsRemaining = 300,
     this.details = const [],
   });
@@ -86,6 +110,7 @@ class BookingModel {
   final double discountAmount;
   final String promoCode;
   final String notes;
+  final DateTime? holdExpiresAt;
   final int holdSecondsRemaining;
   final List<BookingDetailItem> details;
 
@@ -103,7 +128,30 @@ class BookingModel {
 
   bool get isPaid => paymentStatus.toUpperCase() == 'PAID';
 
+  bool get isPayPal => paymentMethod.toUpperCase() == 'PAYPAL';
+
+  bool get canContinuePayPalPayment =>
+      isPayPal && !isPaid && !isCancelled && isPending;
+
+  bool get hasIssuedVoucher =>
+      isPaid || (isConfirmed && !isPending && !isCancelled);
+
+  int get effectiveHoldSecondsRemaining {
+    if (holdExpiresAt != null) {
+      final diff = holdExpiresAt!.difference(DateTime.now()).inSeconds;
+      return diff > 0 ? diff : 0;
+    }
+    return holdSecondsRemaining > 0 ? holdSecondsRemaining : 0;
+  }
+
   factory BookingModel.fromJson(Map<String, dynamic> json) {
+    final holdExpires = AppHelpers.tryParseDate(json['holdExpiresAt']);
+    final rawHoldSeconds = json['holdSecondsRemaining'] != null
+        ? AppHelpers.toDouble(json['holdSecondsRemaining']).round()
+        : (holdExpires != null
+            ? holdExpires.difference(DateTime.now()).inSeconds.clamp(0, 86400)
+            : 300);
+
     return BookingModel(
       bookingCode: (json['bookingCode'] ?? json['code'] ?? '').toString(),
       bookingId: AppHelpers.toInt(json['bookingId'] ?? json['id']),
@@ -120,7 +168,8 @@ class BookingModel {
       discountAmount: AppHelpers.toDouble(json['discountAmount']),
       promoCode: (json['promoCode'] ?? '').toString(),
       notes: (json['notes'] ?? '').toString(),
-      holdSecondsRemaining: AppHelpers.toInt(json['holdSecondsRemaining'], 300),
+      holdExpiresAt: holdExpires,
+      holdSecondsRemaining: rawHoldSeconds,
       details: ((json['details'] ?? json['bookingDetails']) as List? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(BookingDetailItem.fromJson)

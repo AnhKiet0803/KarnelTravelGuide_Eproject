@@ -109,8 +109,13 @@ namespace KarnelTravelGuide_BE.Mappings
                 .ForMember(d => d.Details, opt => opt.MapFrom(s => s.BookingDetails));
 
             CreateMap<BookingDetail, BookingDetailResponse>()
+                .ForMember(d => d.TourId, opt => opt.MapFrom(s => s.Departure != null ? (int?)s.Departure.TourId : null))
                 .ForMember(d => d.TourName, opt => opt.MapFrom(s => s.Departure != null && s.Departure.Tour != null ? s.Departure.Tour.TourName : null))
+                .ForMember(d => d.DepartureDate, opt => opt.MapFrom(s => s.Departure != null ? (DateOnly?)s.Departure.DepartureDate : (s.Schedule != null ? (DateOnly?)s.Schedule.DepartureDate : null)))
+                .ForMember(d => d.ReturnDate, opt => opt.MapFrom(s => s.Departure != null ? (DateOnly?)s.Departure.ReturnDate : null))
                 .ForMember(d => d.RouteName, opt => opt.MapFrom(s => s.Schedule != null && s.Schedule.Route != null && s.Schedule.Route.DepartureLocation != null && s.Schedule.Route.DestinationLocation != null ? $"{s.Schedule.Route.DepartureLocation.LocationName} - {s.Schedule.Route.DestinationLocation.LocationName}" : null))
+                .ForMember(d => d.ProviderId, opt => opt.MapFrom(s => s.ServiceItem != null ? (int?)s.ServiceItem.ProviderId : null))
+                .ForMember(d => d.ProviderName, opt => opt.MapFrom(s => s.ServiceItem != null && s.ServiceItem.Provider != null ? s.ServiceItem.Provider.ProviderName : null))
                 .ForMember(d => d.ItemName, opt => opt.MapFrom(s => s.ServiceItem != null ? s.ServiceItem.ItemName : null));
 
             // Payment

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { tourService, money } from '../../services/tourService';
+import { filterUpcomingDepartures } from '../../utils/dateFilters';
 import Pagination from '../../components/Pagination.jsx';
 import '../../styles/tours.css';
 
@@ -53,12 +54,17 @@ export default function ToursPage() {
 
     const filtered = useMemo(() => {
         const q = query.trim().toLocaleLowerCase();
-        const items = tours.filter(t =>
-            t.status === 'active' &&
-            `${t.title || ''} ${t.destination || ''} ${t.departure || ''} ${t.description || ''} ${t.code || ''}`.toLocaleLowerCase().includes(q) &&
-            (!destination || t.destination === destination) &&
-            (maxPrice === '' || (Number(maxPrice) >= 0 && Number(t.price) <= Number(maxPrice)))
-        );
+        const items = tours.filter(t => {
+            const rawDeps = Array.isArray(t.departures) ? t.departures : [];
+            const hasNoUpcoming = rawDeps.length > 0 && filterUpcomingDepartures(rawDeps).length === 0;
+            if (hasNoUpcoming) return false;
+            return (
+                t.status === 'active' &&
+                `${t.title || ''} ${t.destination || ''} ${t.departure || ''} ${t.description || ''} ${t.code || ''}`.toLocaleLowerCase().includes(q) &&
+                (!destination || t.destination === destination) &&
+                (maxPrice === '' || (Number(maxPrice) >= 0 && Number(t.price) <= Number(maxPrice)))
+            );
+        });
         if (sort === 'low') items.sort((a, b) => Number(a.price) - Number(b.price));
         if (sort === 'high') items.sort((a, b) => Number(b.price) - Number(a.price));
         if (sort === 'az') items.sort((a, b) => String(a.title).localeCompare(String(b.title)));

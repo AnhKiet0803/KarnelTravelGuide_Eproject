@@ -7,10 +7,17 @@ import { getSchedules } from '../api/transportApi.js'
 import { getServices, getServiceById } from '../api/servicesApi.js'
 import { tourService } from '../services/tourService.js'
 import { checkPromoCode } from '../data/adminPromotionsStore.js'
+import {
+  todayIso,
+  tomorrowIso,
+  isDateInPast,
+  isScheduleInPast,
+  filterUpcomingDepartures,
+} from '../utils/dateFilters.js'
 import '../styles/bookings/BookingPage.css'
 
-const todayStr = () => new Date().toISOString().split('T')[0]
-const tomorrowStr = () => new Date(Date.now() + 86400000).toISOString().split('T')[0]
+const todayStr = () => todayIso()
+const tomorrowStr = () => tomorrowIso()
 const addOneDayStr = (dStr) => {
   if (!dStr) return new Date(Date.now() + 172800000).toISOString().split('T')[0]
   const d = new Date(`${dStr}T00:00:00Z`)
@@ -177,6 +184,7 @@ export default function BookingPage() {
   const timerRef = useRef(null)
   const capturedTokensRef = useRef(new Set())
   const submitLockRef = useRef(false)
+  const prefilledUserKeyRef = useRef('')
 
   useEffect(() => {
     const nextType = normalizeBookingTypeParam(searchParams.get('type'), location.pathname)
@@ -185,11 +193,16 @@ export default function BookingPage() {
   }, [location.pathname, searchParams])
 
   useEffect(() => {
-    if (user) {
-      if (!customerName) setCustomerName(user.fullName || user.username || '')
-      if (!customerEmail) setCustomerEmail(user.email || '')
-      if (!customerPhone && user.phone) setCustomerPhone(user.phone)
+    if (!user) {
+      prefilledUserKeyRef.current = ''
+      return
     }
+    const key = `${user.username || ''}|${user.email || ''}|${user.phone || ''}`
+    if (prefilledUserKeyRef.current === key) return
+    prefilledUserKeyRef.current = key
+    if (user.fullName || user.username) setCustomerName(user.fullName || user.username)
+    if (user.email) setCustomerEmail(user.email)
+    if (user.phone) setCustomerPhone(user.phone)
   }, [user])
 
   // PayPal redirect callback
@@ -271,7 +284,9 @@ export default function BookingPage() {
         if (!alive || !t) return
         setTourName(t.title || t.TourName || '')
         setSelectedThumb(t.thumbnailUrl || t.ThumbnailUrl || t.image || '')
-        const deps = (t.departures || t.Departures || []).filter((d) => (d.Seats ?? d.remainingSlots ?? 1) > 0)
+        const deps = filterUpcomingDepartures(t.departures || t.Departures || []).filter(
+          (d) => (d.Seats ?? d.remainingSlots ?? 1) > 0
+        )
         setTourDepartures(deps)
         if (deps.length > 0) {
           const matchedDep = deps.find((d) => String(d.DepartureId || d.departureId) === String(departureId)) || deps[0]
@@ -281,6 +296,7 @@ export default function BookingPage() {
           }
           setUnitPrice(Number(matchedDep.Price ?? matchedDep.priceOverride ?? t.price ?? 150))
         } else {
+          setDepartureId('')
           setUnitPrice(Number(t.price || 150))
         }
       })
@@ -292,11 +308,15 @@ export default function BookingPage() {
   useEffect(() => {
     if (bookingType !== 'Transport') return
     let alive = true
-    getSchedules({ pageSize: 500 })
+    getSchedules({ pageSize: 1000 })
       .then((data) => {
         if (!alive) return
         const list = (Array.isArray(data) ? data : (data?.items || [])).filter(
-          (s) => (s.availableSeats ?? s.AvailableSeats ?? 0) > 0 && (s.status || s.Status) !== 'Hết chỗ' && (s.status || s.Status) !== 'Sold Out'
+          (s) =>
+            (s.availableSeats ?? s.AvailableSeats ?? 0) > 0 &&
+            (s.status || s.Status) !== 'Hết chỗ' &&
+            (s.status || s.Status) !== 'Sold Out' &&
+            !isScheduleInPast(s.departureDate || s.DepartureDate, s.departureTime || s.DepartureTime)
         )
         setAllSchedules(list)
         const targetId = scheduleId || (list[0] ? String(list[0].scheduleId || list[0].ScheduleId) : '')
@@ -460,6 +480,10 @@ export default function BookingPage() {
       setErrorMessage('Please select a valid departure or check-in date.')
       return
     }
+    if (isDateInPast(startDate)) {
+      setErrorMessage('This departure date has already passed and cannot be booked.')
+      return
+    }
 
     const category = bookingType === 'Tour' ? 'TOUR' : bookingType === 'Transport' ? 'TRANSPORT_TICKET' : 'HOTEL_ROOM'
     const beBookingType = bookingType === 'Hotel' ? 'HOTEL' : bookingType.toUpperCase()
@@ -616,7 +640,7 @@ export default function BookingPage() {
             <div>
               <strong>
                 {paymentSuccess
-                  ? '✓ Payment Confirmed — E-Voucher Ready'
+                  ? '✓ Payment Confirmed — Booking Finalized'
                   : secondsRemaining > 0
                   ? `⏱ Slots Locked — Complete Payment in ${formattedTimer}`
                   : '✕ 5-Minute Reservation Hold Expired'}
@@ -723,15 +747,13 @@ export default function BookingPage() {
               </div>
 
               <div className="kbk-action-group">
-                {user && (
-                  <button
-                    type="button"
-                    className="kbk-btn-primary"
-                    onClick={() => navigate(`/my-bookings?voucher=${encodeURIComponent(bookingResult.bookingCode)}`)}
-                  >
-                    View E-Voucher →
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="kbk-btn-primary"
+                  onClick={() => navigate(`/my-bookings?voucher=${encodeURIComponent(bookingResult.bookingCode)}`)}
+                >
+                  View Booking Details →
+                </button>
               </div>
             </div>
           </section>
@@ -765,7 +787,7 @@ export default function BookingPage() {
 
         {!user && (
           <div className="kbk-guest-bar">
-            <span>Booking as a guest. Sign in to automatically save your E-Voucher to My Bookings.</span>
+            <span>Booking as a guest. Sign in to auto-fill your contact info and save bookings to My Bookings.</span>
             <div className="kbk-action-group">
               <button
                 type="button"

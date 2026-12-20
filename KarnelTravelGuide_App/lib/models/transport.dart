@@ -53,6 +53,9 @@ class TransportSchedule {
 
   String get routeTitle => '$departureLocationName → $destinationLocationName';
 
+  bool get isPast => AppHelpers.isScheduleInPast(departureDate, departureTime);
+  bool get isUpcoming => !isPast;
+
   String get resolvedImage => ApiConstants.resolveImageUrl(
         imageUrl,
         fallback: AppConstants.fallbackTransportImage,

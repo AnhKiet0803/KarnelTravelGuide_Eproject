@@ -49,6 +49,9 @@ class TourDeparture {
   final double? priceOverride;
   final String status;
 
+  bool get isPast => AppHelpers.isDateInPast(departureDate);
+  bool get isUpcoming => !isPast;
+
   factory TourDeparture.fromJson(Map<String, dynamic> json) {
     final max = AppHelpers.toInt(json['maxSlots'], 20);
     final booked = AppHelpers.toInt(json['bookedSlots']);
@@ -192,6 +195,21 @@ class TourModel {
   final List<TourSpotLink> tourSpots;
 
   double get displayPrice => effectivePrice > 0 ? effectivePrice : standardPrice;
+
+  List<TourDeparture> get upcomingDepartures {
+    final list = departures.where((d) => d.isUpcoming).toList();
+    list.sort((a, b) {
+      final da = a.departureDate;
+      final db = b.departureDate;
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da.compareTo(db);
+    });
+    return list;
+  }
+
+  bool get hasUpcomingDepartures => upcomingDepartures.isNotEmpty;
 
   String get displayDuration {
     if (durationLabel.trim().isNotEmpty) return durationLabel;

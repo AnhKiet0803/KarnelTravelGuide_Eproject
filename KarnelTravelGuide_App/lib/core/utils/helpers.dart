@@ -43,6 +43,44 @@ class AppHelpers {
     return DateTime.tryParse(raw.toString());
   }
 
+  /// Returns true if [date] is strictly before today's calendar date (local time).
+  static bool isDateInPast(DateTime? date, {DateTime? now}) {
+    if (date == null) return false;
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final target = DateTime(date.year, date.month, date.day);
+    return target.isBefore(today);
+  }
+
+  /// Returns true if a transport schedule's departure date (or today's departure time) has passed.
+  static bool isScheduleInPast(
+    DateTime? departureDate,
+    String departureTime, {
+    DateTime? now,
+  }) {
+    if (departureDate == null) return false;
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final targetDate = DateTime(departureDate.year, departureDate.month, departureDate.day);
+    if (targetDate.isBefore(today)) return true;
+    if (targetDate.isAfter(today)) return false;
+
+    final match = RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?').firstMatch(departureTime.trim());
+    if (match == null) return false;
+    final hour = int.tryParse(match.group(1)!) ?? 0;
+    final minute = int.tryParse(match.group(2)!) ?? 0;
+    final second = match.group(3) != null ? (int.tryParse(match.group(3)!) ?? 0) : 0;
+    final departureDateTime = DateTime(
+      targetDate.year,
+      targetDate.month,
+      targetDate.day,
+      hour,
+      minute,
+      second,
+    );
+    return departureDateTime.isBefore(ref);
+  }
+
   static String formatCountdown(DateTime? endDate) {
     if (endDate == null) return '';
     final diff = endDate.difference(DateTime.now());

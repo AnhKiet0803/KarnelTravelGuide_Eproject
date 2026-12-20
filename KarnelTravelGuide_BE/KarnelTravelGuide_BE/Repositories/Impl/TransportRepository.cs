@@ -77,6 +77,15 @@ namespace KarnelTravelGuide_BE.Repositories.Impl
                 query = query.Where(s => s.DepartureDate == parameters.DepartureDate.Value);
             }
 
+            if (!parameters.IncludePast)
+            {
+                var nowLocal = DateTime.Now;
+                var today = DateOnly.FromDateTime(nowLocal);
+                var nowTime = TimeOnly.FromDateTime(nowLocal);
+                query = query.Where(s => s.DepartureDate > today ||
+                                         (s.DepartureDate == today && s.DepartureTime >= nowTime));
+            }
+
             if (!string.IsNullOrWhiteSpace(parameters.Keyword))
             {
                 var kw = parameters.Keyword.Trim().ToLower();

@@ -7,10 +7,10 @@ namespace KarnelTravelGuide_BE.Options
         public const string SectionName = "Gemini";
 
         [Required]
-        public string Model { get; set; } = "gemini-flash-latest";
+        public string Model { get; set; } = "gemini-3.5-flash-lite";
 
         [Range(3, 120)]
-        public int TimeoutSeconds { get; set; } = 15;
+        public int TimeoutSeconds { get; set; } = 30;
 
         public string ApiKey { get; set; } = string.Empty;
     }

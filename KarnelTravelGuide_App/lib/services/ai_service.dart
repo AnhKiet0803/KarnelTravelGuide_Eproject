@@ -58,7 +58,11 @@ class AiService {
     if (data is Map<String, dynamic>) {
       final rawSteps = data['steps'];
       final steps = rawSteps is List
-          ? rawSteps.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList()
+          ? rawSteps
+              .map(_formatStepLabel)
+              .where((e) => e.trim().isNotEmpty)
+              .toSet()
+              .toList()
           : <String>[];
       return AssistantMessage(
         isUser: false,
@@ -72,5 +76,24 @@ class AiService {
       text: 'I could not generate an answer right now.',
       isError: true,
     );
+  }
+
+  static String _formatStepLabel(dynamic raw) {
+    String name = '';
+    if (raw is Map) {
+      name = (raw['function'] ?? raw['name'] ?? '').toString().trim();
+    } else {
+      name = raw.toString().trim();
+    }
+    const labels = {
+      'searchTours': 'Search Tours',
+      'searchStaysAndDining': 'Stays & Dining',
+      'searchTransportSchedules': 'Transport Schedules',
+      'searchTouristSpots': 'Tourist Spots',
+      'getActivePromotions': 'Active Promotions',
+      'getMyBookings': 'My Bookings',
+      'lookupBookingByCode': 'Booking Lookup',
+    };
+    return labels[name] ?? name;
   }
 }

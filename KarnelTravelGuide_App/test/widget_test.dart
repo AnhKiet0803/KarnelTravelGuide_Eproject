@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Bookings'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
-    expect(find.text('Ask AI'), findsOneWidget);
+    expect(find.byTooltip('Ask AI'), findsOneWidget);
   });
 
   testWidgets('Switching to Profile tab shows Sign In and Info links', (tester) async {

@@ -11,6 +11,7 @@ import '../../../models/promotion.dart';
 import '../../../models/service_provider.dart';
 import '../../../models/tour.dart';
 import '../../../models/transport.dart';
+import '../../../models/user.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -56,6 +57,9 @@ class _BookingScreenState extends State<BookingScreen> {
   int _holdSeconds = 300;
   bool _paymentCompleted = false;
 
+  AuthProvider? _authProvider;
+  String? _prefilledUserKey;
+
   @override
   void initState() {
     super.initState();
@@ -73,16 +77,32 @@ class _BookingScreenState extends State<BookingScreen> {
     if (_schedule?.departureDate != null) _startDate = _schedule!.departureDate!;
     if (args['promoCode'] is String) _promoCtrl.text = args['promoCode'] as String;
 
-    final user = context.read<AuthProvider>().user;
-    if (user != null) {
-      _nameCtrl.text = user.fullName;
-      _phoneCtrl.text = user.phone;
-      _emailCtrl.text = user.email;
+    _authProvider = context.read<AuthProvider>();
+    _authProvider?.addListener(_onAuthChanged);
+    _prefillFromUser(_authProvider?.user);
+  }
+
+  void _onAuthChanged() {
+    if (!mounted) return;
+    _prefillFromUser(_authProvider?.user);
+  }
+
+  void _prefillFromUser(User? user) {
+    if (user == null) {
+      _prefilledUserKey = null;
+      return;
     }
+    final key = '${user.username}|${user.email}';
+    if (_prefilledUserKey == key) return;
+    _prefilledUserKey = key;
+    if (user.fullName.isNotEmpty) _nameCtrl.text = user.fullName;
+    if (user.phone.isNotEmpty) _phoneCtrl.text = user.phone;
+    if (user.email.isNotEmpty) _emailCtrl.text = user.email;
   }
 
   @override
   void dispose() {
+    _authProvider?.removeListener(_onAuthChanged);
     _holdTimer?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
@@ -165,6 +185,16 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Future<void> _submitBooking() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final isPastBooking = (_bookingType == 'TOUR' && (_departure == null || _departure!.isPast)) ||
+        (_bookingType == 'TRANSPORT' && (_schedule == null || _schedule!.isPast)) ||
+        AppHelpers.isDateInPast(_startDate);
+    if (isPastBooking) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('past_date_blocked'))),
+      );
+      return;
+    }
 
     final detail = <String, dynamic>{
       'quantity': _quantity,
@@ -303,7 +333,11 @@ class _BookingScreenState extends State<BookingScreen> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
+                      onPressed: () async {
+                        await Navigator.pushNamed(context, AppRoutes.login);
+                        if (!mounted) return;
+                        _prefillFromUser(_authProvider?.user);
+                      },
                       child: Text(tr('sign_in')),
                     ),
                   ],
@@ -518,42 +552,44 @@ class _BookingScreenState extends State<BookingScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: _holdSeconds > 0 ? AppColors.accentLight : AppColors.errorBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _holdSeconds > 0 ? AppColors.accent : AppColors.error),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                _holdSeconds > 0 ? Icons.timer_outlined : Icons.timer_off_outlined,
-                color: _holdSeconds > 0 ? AppColors.accentDark : AppColors.error,
-                size: 28,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _holdSeconds > 0 ? tr('reservation_held') : tr('hold_expired'),
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 15),
-                    ),
-                    Text(
-                      _holdSeconds > 0
-                          ? '${tr('complete_payment_within')} ${AppHelpers.formatHoldTimer(_holdSeconds)}'
-                          : tr('create_new_reservation'),
-                      style: const TextStyle(fontSize: 13, color: AppColors.text),
-                    ),
-                  ],
+        if (_paymentMethod == 'PAYPAL' && !_paymentCompleted && booking.isPending) ...[
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: _holdSeconds > 0 ? AppColors.accentLight : AppColors.errorBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _holdSeconds > 0 ? AppColors.accent : AppColors.error),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _holdSeconds > 0 ? Icons.timer_outlined : Icons.timer_off_outlined,
+                  color: _holdSeconds > 0 ? AppColors.accentDark : AppColors.error,
+                  size: 28,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _holdSeconds > 0 ? tr('reservation_held') : tr('hold_expired'),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 15),
+                      ),
+                      Text(
+                        _holdSeconds > 0
+                            ? '${tr('complete_payment_within')} ${AppHelpers.formatHoldTimer(_holdSeconds)}'
+                            : tr('create_new_reservation'),
+                        style: const TextStyle(fontSize: 13, color: AppColors.text),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
+          const SizedBox(height: 14),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -574,7 +610,7 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        if (_paymentMethod == 'PAYPAL') ...[
+        if (_paymentMethod == 'PAYPAL' && !_paymentCompleted && booking.isPending) ...[
           if (_paypalOrder == null)
             AppButton(
               label: tr('proceed_paypal'),
@@ -610,14 +646,39 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 10),
         ],
         AppButton(
-          label: tr('view_digital_voucher'),
+          label: (_paymentMethod == 'PAYPAL' && !_paymentCompleted && booking.isPending)
+              ? tr('view_booking_details')
+              : tr('view_digital_voucher'),
           icon: Icons.confirmation_number_outlined,
           variant: AppButtonVariant.outline,
-          onPressed: () => Navigator.pushReplacementNamed(
-            context,
-            AppRoutes.voucher,
-            arguments: booking.bookingCode,
-          ),
+          onPressed: () async {
+            if (_paymentMethod == 'PAYPAL' && !_paymentCompleted && booking.isPending) {
+              final result = await Navigator.pushNamed(
+                context,
+                AppRoutes.voucher,
+                arguments: booking.bookingCode,
+              );
+              if (!mounted) return;
+              if (result == 'paid') {
+                _holdTimer?.cancel();
+                setState(() => _paymentCompleted = true);
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  AppRoutes.myBookings,
+                  (route) => route.isFirst,
+                );
+              } else if (result == 'cancelled') {
+                _holdTimer?.cancel();
+                Navigator.pop(context);
+              }
+            } else {
+              Navigator.pushReplacementNamed(
+                context,
+                AppRoutes.voucher,
+                arguments: booking.bookingCode,
+              );
+            }
+          },
         ),
       ],
     );

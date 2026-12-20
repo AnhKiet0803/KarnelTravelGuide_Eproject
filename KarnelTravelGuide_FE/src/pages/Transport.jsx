@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getTransportSchedules, getRoutes } from '../api/transportApi.js';
+import { isScheduleInPast } from '../utils/dateFilters.js';
 import '../styles/transport/Transport.css';
 
 const today = () => {
@@ -222,7 +223,7 @@ export default function Transport() {
             setLoading(true);
             try {
                 const [schedData, routesData] = await Promise.all([
-                    getTransportSchedules({ pageSize: 500 }),
+                    getTransportSchedules({ pageSize: 1000 }),
                     getRoutes().catch(() => [])
                 ]);
                 const items = Array.isArray(schedData) ? schedData : (schedData?.items || []);
@@ -269,7 +270,7 @@ export default function Transport() {
                             image: img,
                             featured: false,
                         };
-                    });
+                    }).filter((trip) => !isScheduleInPast(trip.departureDate, trip.depart));
                     setRemoteSchedules(mapped);
                 }
             } catch (err) {
@@ -331,6 +332,7 @@ export default function Transport() {
         const qDate = (search.date || '').trim();
 
         const result = allTrips.filter((t) => {
+            if (isScheduleInPast(t.departureDate, t.depart)) return false;
             if (initialScheduleId && String(t.id) === String(initialScheduleId)) return true;
             const matchTab = activeVehicleTab === 'all' || t.variant === activeVehicleTab;
             const matchFrom = !qFrom || t.from.toLowerCase().includes(qFrom);
@@ -349,9 +351,9 @@ export default function Transport() {
                 : sort === 'Highest price'
                 ? b.price - a.price
                 : sort === 'Earliest departure'
-                ? minutes(a.depart) - minutes(b.depart)
+                ? (String(a.departureDate || '').localeCompare(String(b.departureDate || '')) || minutes(a.depart) - minutes(b.depart))
                 : sort === 'Latest departure'
-                ? minutes(b.depart) - minutes(a.depart)
+                ? (String(b.departureDate || '').localeCompare(String(a.departureDate || '')) || minutes(b.depart) - minutes(a.depart))
                 : sort === 'Shortest duration'
                 ? a.duration - b.duration
                 : a.id - b.id
