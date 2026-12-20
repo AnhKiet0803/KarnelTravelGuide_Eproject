@@ -97,7 +97,9 @@ namespace KarnelTravelGuide_BE.Mappings
             // Promotion
             CreateMap<Promotion, PromotionDto>()
                 .ForMember(d => d.Targets, opt => opt.MapFrom(s => s.Targets));
-            CreateMap<CreateUpdatePromotionDto, Promotion>();
+            // Targets are managed explicitly by PromotionService (replace on update).
+            CreateMap<CreateUpdatePromotionDto, Promotion>()
+                .ForMember(d => d.Targets, o => o.Ignore());
 
             CreateMap<PromotionTarget, PromotionTargetDto>();
             CreateMap<PromotionTargetDto, PromotionTarget>();

@@ -91,6 +91,7 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 builder.Services.AddScoped<IContactService, ContactService>();
 builder.Services.AddScoped<ISystemLogService, SystemLogService>();
+builder.Services.AddScoped<IBackupService, BackupService>();
 builder.Services.AddScoped<IFileService, FileService>();
 
 // File Storage Provider

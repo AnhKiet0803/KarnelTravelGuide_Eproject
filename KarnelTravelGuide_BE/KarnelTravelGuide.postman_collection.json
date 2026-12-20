@@ -39,7 +39,7 @@
           "response": []
         },
         {
-          "name": "1.2. Đăng nhập User (gohanadesu) -> Tự lưu userToken",
+          "name": "1.2. Đăng nhập User (hanne) -> Tự lưu userToken",
           "request": {
             "method": "POST",
             "header": [
@@ -62,7 +62,7 @@
             "description": "Đăng nhập tài khoản User chính (gohanadesu). Script Test tự động lưu access token vào biến môi trường {{userToken}}.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usernameOrEmail\": \"gohanadesu\",\n  \"password\": \"User@123456\"\n}"
+              "raw": "{\n  \"usernameOrEmail\": \"hanne\",\n  \"password\": \"User@123\"\n}"
             }
           },
           "response": [],
@@ -85,7 +85,7 @@
           ]
         },
         {
-          "name": "1.3. Đăng nhập Admin (admin_kiet) -> Tự lưu adminToken",
+          "name": "1.3. Đăng nhập Admin (admin) -> Tự lưu adminToken",
           "request": {
             "method": "POST",
             "header": [
@@ -108,7 +108,7 @@
             "description": "Đăng nhập tài khoản Quản trị viên (admin_kiet). Script Test tự động lưu access token vào biến môi trường {{adminToken}}.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usernameOrEmail\": \"admin_kiet\",\n  \"password\": \"Admin@123456\"\n}"
+              "raw": "{\n  \"usernameOrEmail\": \"admin\",\n  \"password\": \"Admin@123\"\n}"
             }
           },
           "response": [],
@@ -193,7 +193,7 @@
           "response": []
         },
         {
-          "name": "1.6. [Admin] Lấy danh sách 22 Users",
+          "name": "1.6. [Admin] Lấy danh sách Users (phân trang, tìm kiếm)",
           "request": {
             "method": "GET",
             "header": [
@@ -207,7 +207,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/users?page=1&pageSize=10",
+              "raw": "{{baseUrl}}/api/auth/users?page=1&pageSize=10&keyword=",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -224,10 +224,14 @@
                 {
                   "key": "pageSize",
                   "value": "10"
+                },
+                {
+                  "key": "keyword",
+                  "value": ""
                 }
               ]
             },
-            "description": "Admin lấy danh sách người dùng có phân trang."
+            "description": "Admin lấy danh sách người dùng có phân trang. Lọc thêm: keyword (username/họ tên/email/SĐT), role (Admin|User), isActive (true|false)."
           },
           "response": []
         },
@@ -258,11 +262,131 @@
                 "status"
               ]
             },
-            "description": "Khóa hoặc kích hoạt lại người dùng theo ID.",
+            "description": "Khóa (isActive=false) hoặc mở khóa (true) tài khoản theo ID. Admin không tự khóa chính mình (400 CANNOT_LOCK_SELF). Ghi SystemLogs USER_LOCK / USER_UNLOCK.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"isActive\": true\n}"
             }
+          },
+          "response": []
+        },
+        {
+          "name": "1.8. Đổi mật khẩu (User đang đăng nhập)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "Đổi mật khẩu. Ví dụ đặt lại đúng mật khẩu cũ để không làm hỏng dữ liệu demo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oldPassword\": \"User@123\",\n  \"newPassword\": \"User@123\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.9. Quên mật khẩu - gửi email link đặt lại",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "Luôn trả cùng một thông báo dù email có tồn tại hay không. Môi trường Development in link đặt lại ra console Backend. Lưu ý: nếu đã cấu hình SMTP thật, email sẽ được gửi đi thật.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hanne@example.com\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.10. Đặt lại mật khẩu bằng token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "Dán token (phần sau token= trong link) vào biến resetToken. Token hết hạn sau 30 phút, chỉ dùng 1 lần. Lỗi: 400 INVALID_RESET_TOKEN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"NewPass@123\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.11. Đăng xuất",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "JWT không lưu phiên ở server: client tự xóa token, API trả 200 để thống nhất."
           },
           "response": []
         }
@@ -905,7 +1029,7 @@
         {
           "name": "7.2. Kiểm tra tính hợp lệ của mã HALONG20",
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
@@ -913,7 +1037,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/promotions/check?promoCode=HALONG20&targetType=TOUR&targetEntityId=1",
+              "raw": "{{baseUrl}}/api/promotions/check",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -921,23 +1045,120 @@
                 "api",
                 "promotions",
                 "check"
-              ],
-              "query": [
-                {
-                  "key": "promoCode",
-                  "value": "HALONG20"
-                },
-                {
-                  "key": "targetType",
-                  "value": "TOUR"
-                },
-                {
-                  "key": "targetEntityId",
-                  "value": "1"
-                }
               ]
             },
-            "description": "Kiểm tra mã giảm giá còn suất và còn hạn hay không."
+            "description": "Kiểm tra mã giảm giá còn suất và còn hạn hay không.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"promoCode\": \"HALONG20\",\n  \"targetType\": \"TOUR\",\n  \"targetEntityId\": 1,\n  \"orderAmount\": 318\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "7.3. [Admin] Tạo khuyến mãi -> Tự lưu promotionId",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions"
+              ]
+            },
+            "description": "Ghi SystemLogs PROMOTION_CREATE. Chạy 7.5 sau đó để xóa dữ liệu test.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"promoCode\": \"POSTMAN10\",\n  \"title\": \"Postman test promotion\",\n  \"description\": \"Created from Postman\",\n  \"discountType\": \"PERCENT\",\n  \"discountValue\": 10,\n  \"startDate\": \"2027-01-01T00:00:00\",\n  \"endDate\": \"2027-01-31T23:59:59\",\n  \"maxUsageSlots\": 10,\n  \"isActive\": false,\n  \"targets\": [\n    {\n      \"targetType\": \"TOUR\",\n      \"targetEntityId\": 1\n    }\n  ]\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.environment.set(\"promotionId\", pm.response.json().data.promotionId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.4. [Admin] Cập nhật khuyến mãi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions/{{promotionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "{{promotionId}}"
+              ]
+            },
+            "description": "Ghi SystemLogs PROMOTION_UPDATE.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"promoCode\": \"POSTMAN10\",\n  \"title\": \"Postman test promotion (edited)\",\n  \"description\": \"Updated from Postman\",\n  \"discountType\": \"PERCENT\",\n  \"discountValue\": 12,\n  \"startDate\": \"2027-01-01T00:00:00\",\n  \"endDate\": \"2027-01-31T23:59:59\",\n  \"maxUsageSlots\": 10,\n  \"isActive\": false,\n  \"targets\": [\n    {\n      \"targetType\": \"TOUR\",\n      \"targetEntityId\": 1\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "7.5. [Admin] Xóa khuyến mãi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions/{{promotionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "{{promotionId}}"
+              ]
+            },
+            "description": "Ghi SystemLogs PROMOTION_DELETE."
           },
           "response": []
         }
@@ -1294,14 +1515,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/notifications/read-all",
+              "raw": "{{baseUrl}}/api/notifications/mark-all-read",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "notifications",
-                "read-all"
+                "mark-all-read"
               ]
             },
             "description": ""
@@ -1477,7 +1698,7 @@
       ]
     },
     {
-      "name": "11. System Logs (Audit Trail)",
+      "name": "11. System Logs & Database Backup",
       "item": [
         {
           "name": "11.1. [Admin] Truy vấn Nhật ký kiểm toán hệ thống",
@@ -1494,7 +1715,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/system-logs?page=1&pageSize=20",
+              "raw": "{{baseUrl}}/api/system-logs?count=50",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1504,16 +1725,78 @@
               ],
               "query": [
                 {
-                  "key": "page",
-                  "value": "1"
-                },
+                  "key": "count",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "Admin xem nhật ký mới nhất (count tối đa theo tham số, mặc định 100). Các action_type: USER_REGISTER, USER_LOGIN, USER_LOGIN_FAILED, PASSWORD_CHANGE, PASSWORD_RESET_REQUEST, PASSWORD_RESET, USER_LOCK, USER_UNLOCK, PROMOTION_CREATE/UPDATE/DELETE, DB_BACKUP, DB_BACKUP_FAILED."
+          },
+          "response": []
+        },
+        {
+          "name": "11.2. [Admin] Tạo backup database (.bak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/backups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "backups"
+              ]
+            },
+            "description": "SQL Server chạy BACKUP DATABASE (full, COPY_ONLY, CHECKSUM). File .bak nằm trên máy chủ SQL (Backup:Directory hoặc thư mục backup mặc định). Ghi SystemLogs DB_BACKUP.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Backup from Postman\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11.3. [Admin] Lịch sử backup",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/backups?count=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "backups"
+              ],
+              "query": [
                 {
-                  "key": "pageSize",
+                  "key": "count",
                   "value": "20"
                 }
               ]
             },
-            "description": "Admin xem lịch sử thao tác: LOGIN, CREATE_BOOKING, CANCEL_BOOKING, PAYMENT."
+            "description": "Đọc lịch sử backup của database từ msdb.dbo.backupset."
           },
           "response": []
         }

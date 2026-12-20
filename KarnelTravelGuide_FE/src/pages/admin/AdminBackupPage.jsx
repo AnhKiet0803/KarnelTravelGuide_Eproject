@@ -52,7 +52,7 @@ export default function AdminBackupPage() {
     setRunning(true)
     setResult(null)
     try {
-      const done = await runBackup(backupNote, activeAdminUsername)
+      const done = await runBackup(backupNote)
       setResult({
         type: 'success',
         text: done?.message || 'Database snapshot completed and stored in backup history.',
@@ -108,7 +108,7 @@ export default function AdminBackupPage() {
         <div>
           <span className="at-kicker">SYSTEM ADMINISTRATION / DATA PROTECTION</span>
           <h1>Database Backup &amp; Snapshots</h1>
-          <p>Create instant full-database snapshots, download portable JSON archives, and monitor system audit history.</p>
+          <p>Create full SQL Server backups (.bak) of the live database, download a portable JSON copy, and review backup history.</p>
         </div>
         <button
           type="button"
@@ -131,7 +131,7 @@ export default function AdminBackupPage() {
             'bi-clock-history',
           ],
           ['Storage Engine', 'SQL Server + JSON', 'bi-hdd-network'],
-          ['System Integrity', 'Healthy (100%)', 'bi-shield-check'],
+          ['Backup Type', 'Full · Copy-only', 'bi-shield-check'],
         ].map(([label, value, icon]) => (
           <div className="at-stat" key={label}>
             <span className="at-stat-icon">
@@ -153,7 +153,7 @@ export default function AdminBackupPage() {
               Create New Database Backup Snapshot
             </h2>
             <p>
-              Captures all live Service Providers, Rooms/Tables, Tours, Transport Routes, Vehicles, Schedules, Bookings, and Feedbacks.
+              Runs a full SQL Server backup (.bak, copy-only, with checksum) saved on the database server, plus a JSON copy of providers, transport, bookings, feedbacks, contacts and system logs that you can download.
             </p>
           </div>
         </div>
@@ -222,7 +222,7 @@ export default function AdminBackupPage() {
         <div className="at-list-heading">
           <div>
             <h2>Backup &amp; Snapshot History</h2>
-            <p>Download any snapshot as a structured JSON archive for offline storage or disaster recovery.</p>
+            <p>History is read from SQL Server. Restore a .bak file with SSMS or sqlcmd (restoring overwrites all data).</p>
           </div>
           <span>{backups.length} snapshots</span>
         </div>
@@ -283,7 +283,7 @@ export default function AdminBackupPage() {
                         >
                           <i className="bi bi-download" /> Download JSON
                         </a>
-                        {String(item.logId).length > 8 && (
+                        {String(item.actionType || '').startsWith('JSON_SNAPSHOT') && (
                           <button type="button" onClick={() => handleDeleteSnapshot(item)}>
                             Delete
                           </button>

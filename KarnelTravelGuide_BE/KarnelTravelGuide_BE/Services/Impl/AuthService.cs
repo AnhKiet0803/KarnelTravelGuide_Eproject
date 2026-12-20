@@ -18,6 +18,7 @@ namespace KarnelTravelGuide_BE.Services.Impl
         private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
+        private readonly ISystemLogService _systemLogService;
 
         public AuthService(
             IUserRepository userRepository,
@@ -27,8 +28,10 @@ namespace KarnelTravelGuide_BE.Services.Impl
             ILogger<AuthService> logger,
             IEmailService emailService,
             IConfiguration configuration,
-            IWebHostEnvironment environment)
+            IWebHostEnvironment environment,
+            ISystemLogService systemLogService)
         {
+            _systemLogService = systemLogService;
             _emailService = emailService;
             _configuration = configuration;
             _environment = environment;
@@ -71,6 +74,7 @@ namespace KarnelTravelGuide_BE.Services.Impl
             await _userRepository.SaveChangesAsync();
 
             _logger.LogInformation("User {Username} registered successfully.", user.Username);
+            await _systemLogService.LogAsync(SystemLogActions.UserRegister, $"New account registered: {user.Username}.", user.UserId);
 
             var (token, expiresAt) = _tokenService.CreateToken(user);
             var response = new AuthResponse
@@ -97,14 +101,18 @@ namespace KarnelTravelGuide_BE.Services.Impl
 
             if (!user.IsActive)
             {
+                await _systemLogService.LogAsync(SystemLogActions.UserLoginFailed, $"Login refused for locked account {user.Username}.", user.UserId);
                 return ApiResult<AuthResponse>.Failure("ACCOUNT_LOCKED", "Your account has been locked.");
             }
 
             var verifyResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (verifyResult == PasswordVerificationResult.Failed)
             {
+                await _systemLogService.LogAsync(SystemLogActions.UserLoginFailed, $"Wrong password for {user.Username}.", user.UserId);
                 return ApiResult<AuthResponse>.Failure("INVALID_CREDENTIALS", "Invalid username or password.");
             }
+
+            await _systemLogService.LogAsync(SystemLogActions.UserLogin, $"{user.Role} {user.Username} signed in.", user.UserId);
 
             var (token, expiresAt) = _tokenService.CreateToken(user);
             var response = new AuthResponse
@@ -174,6 +182,7 @@ namespace KarnelTravelGuide_BE.Services.Impl
             _userRepository.Update(user);
             await _userRepository.SaveChangesAsync();
 
+            await _systemLogService.LogAsync(SystemLogActions.PasswordChange, $"{user.Username} changed their password.", user.UserId);
             return ApiResult<bool>.Success(true, "Password changed successfully.");
         }
 
@@ -209,6 +218,8 @@ namespace KarnelTravelGuide_BE.Services.Impl
             {
                 _logger.LogError(ex, "Could not send password reset email for user {UserId}.", user.UserId);
             }
+
+            await _systemLogService.LogAsync(SystemLogActions.PasswordResetRequest, $"Password reset link requested for {user.Username}.", user.UserId);
 
             if (_environment.IsDevelopment())
             {
@@ -246,6 +257,7 @@ namespace KarnelTravelGuide_BE.Services.Impl
             await _userRepository.SaveChangesAsync();
 
             _logger.LogInformation("Password reset completed for user {UserId}.", user.UserId);
+            await _systemLogService.LogAsync(SystemLogActions.PasswordReset, $"{user.Username} reset their password via email link.", user.UserId);
             return ApiResult<bool>.Success(true, "Password reset successfully. You can now sign in with your new password.");
         }
 
@@ -280,6 +292,10 @@ namespace KarnelTravelGuide_BE.Services.Impl
             await _userRepository.SaveChangesAsync();
 
             _logger.LogInformation("Admin {AdminId} set user {UserId} active={IsActive}.", currentUserId, targetUserId, isActive);
+            await _systemLogService.LogAsync(
+                isActive ? SystemLogActions.UserUnlock : SystemLogActions.UserLock,
+                $"Account {user.Username} (#{user.UserId}) was {(isActive ? "unlocked" : "locked")} by admin #{currentUserId}.",
+                currentUserId);
             return ApiResult<UserResponse>.Success(_mapper.Map<UserResponse>(user),
                 isActive ? "Account unlocked successfully." : "Account locked successfully.");
         }

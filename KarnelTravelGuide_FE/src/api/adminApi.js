@@ -184,10 +184,9 @@ export const deleteContact = async (id) => {
 // ============================================================================
 export const listSystemLogs = (count = 100) => request(`/system-logs?count=${count}`)
 
-export const runBackup = async (customNote = '', actorName = '') => {
-  // Gather live database tables via existing endpoints to build a real downloadable JSON snapshot
-  const [currentUser, providers, routes, vehicles, schedules, bookings, feedbacks, contacts, sysLogs] = await Promise.all([
-    actorName ? Promise.resolve({ username: actorName }) : getCurrentUser().catch(() => null),
+// Gathers live data through existing endpoints into a portable JSON snapshot (offline copy).
+async function buildJsonSnapshot(backupCode) {
+  const [providers, routes, vehicles, schedules, bookings, feedbacks, contacts, sysLogs] = await Promise.all([
     getServices({ pageSize: 500 }).catch(() => []),
     getRoutes().catch(() => []),
     getVehicles().catch(() => []),
@@ -197,83 +196,51 @@ export const runBackup = async (customNote = '', actorName = '') => {
     request('/contacts').catch(() => []),
     listSystemLogs(200).catch(() => []),
   ])
-
-  const performedBy = actorName || currentUser?.username || currentUser?.fullName || 'admin'
-
-  const bookingsList = Array.isArray(bookings) ? bookings : (bookings?.items || [])
-  const schedulesList = Array.isArray(schedules) ? schedules : (schedules?.items || [])
-  const routesList = Array.isArray(routes) ? routes : (routes?.items || [])
-  const vehiclesList = Array.isArray(vehicles) ? vehicles : (vehicles?.items || [])
-  const providersList = Array.isArray(providers) ? providers : []
-  const feedbacksList = Array.isArray(feedbacks) ? feedbacks : []
-  const contactsList = Array.isArray(contacts) ? contacts : []
-
-  const totalRecords =
-    providersList.length +
-    routesList.length +
-    vehiclesList.length +
-    schedulesList.length +
-    bookingsList.length +
-    feedbacksList.length +
-    contactsList.length
-
-  const now = new Date()
-  const snapshotCode = `BKP-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
-
-  const snapshotPayload = {
-    backupCode: snapshotCode,
-    createdAt: now.toISOString(),
-    database: 'KarnelTravelGuideDB',
-    summary: {
-      serviceProviders: providersList.length,
-      transportRoutes: routesList.length,
-      vehicles: vehiclesList.length,
-      schedules: schedulesList.length,
-      bookings: bookingsList.length,
-      feedbacks: feedbacksList.length,
-      contacts: contactsList.length,
-      totalRecords,
-    },
-    data: {
-      serviceProviders: providersList,
-      transportRoutes: routesList,
-      vehicles: vehiclesList,
-      schedules: schedulesList,
-      bookings: bookingsList,
-      feedbacks: feedbacksList,
-      contacts: contactsList,
-      systemLogs: Array.isArray(sysLogs) ? sysLogs : [],
-    },
+  const asList = (value) => (Array.isArray(value) ? value : (value?.items || []))
+  const data = {
+    serviceProviders: asList(providers),
+    transportRoutes: asList(routes),
+    vehicles: asList(vehicles),
+    schedules: asList(schedules),
+    bookings: asList(bookings),
+    feedbacks: asList(feedbacks),
+    contacts: asList(contacts),
+    systemLogs: asList(sysLogs),
   }
+  const summary = Object.fromEntries(Object.entries(data).map(([key, list]) => [key, list.length]))
+  summary.totalRecords = Object.values(summary).reduce((sum, n) => sum + n, 0)
+  return { backupCode, createdAt: new Date().toISOString(), database: 'KarnelTravelGuideDB', summary, data }
+}
 
-  const jsonStr = JSON.stringify(snapshotPayload, null, 2)
-  const sizeKb = Math.max(12, Math.round((jsonStr.length / 1024) * 10) / 10)
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0
+  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+}
 
-  const newEntry = {
-    logId: Date.now(),
-    backupCode: snapshotCode,
-    username: performedBy,
-    actionType: 'FULL_SNAPSHOT',
-    actionDescription:
-      customNote.trim() ||
-      `Full database snapshot (${totalRecords} records across Providers, Tours, Transport, Bookings & Feedbacks)`,
-    sizeKb: `${sizeKb} KB`,
-    totalRecords,
-    status: 'Completed',
-    createdAt: now.toISOString(),
-    snapshotPayload,
+// POST /api/backups (Admin): SQL Server writes a full .bak file on the database server.
+// A JSON snapshot is also kept in this browser so the "Download JSON" action keeps working.
+export const runBackup = async (customNote = '') => {
+  const backup = await request('/backups', {
+    method: 'POST',
+    body: JSON.stringify({ note: customNote.trim() || null }),
+  })
+
+  let snapshotNote = ''
+  try {
+    const snapshotPayload = await buildJsonSnapshot(backup.backupName)
+    const stored = readJsonStorage(BACKUP_SNAPSHOTS_KEY, []).filter((item) => item.backupCode !== backup.backupName)
+    writeJsonStorage(BACKUP_SNAPSHOTS_KEY, [{ backupCode: backup.backupName, linkedToServer: true, snapshotPayload }, ...stored].slice(0, 10))
+  } catch {
+    snapshotNote = ' (JSON snapshot could not be prepared)'
   }
-
-  const stored = readJsonStorage(BACKUP_SNAPSHOTS_KEY, [])
-  const updated = [newEntry, ...stored].slice(0, 30)
-  writeJsonStorage(BACKUP_SNAPSHOTS_KEY, updated)
 
   return {
-    message: `Database backup ${snapshotCode} completed (${totalRecords} records · ${sizeKb} KB).`,
-    snapshot: newEntry,
+    message: `Backup ${backup.fileName} completed (${formatBytes(backup.sizeBytes)}), saved on the database server.${snapshotNote}`,
+    backup,
   }
 }
 
+// Removes a browser-only JSON snapshot. Server .bak files are never deleted from the web page.
 export const deleteBackupSnapshot = async (logId) => {
   const stored = readJsonStorage(BACKUP_SNAPSHOTS_KEY, [])
   const updated = stored.filter((item) => String(item.logId) !== String(logId))
@@ -281,49 +248,30 @@ export const deleteBackupSnapshot = async (logId) => {
   return { isSuccess: true }
 }
 
-export const listBackups = async ({ page = 1, pageSize = 10, currentUsername = '' } = {}) => {
-  const currentUser = currentUsername
-    ? { username: currentUsername }
-    : await getCurrentUser().catch(() => null)
-  const adminAccountName =
-    currentUsername ||
-    currentUser?.username ||
-    'admin'
+// GET /api/backups (Admin): real backup history from SQL Server (msdb).
+export const listBackups = async ({ page = 1, pageSize = 10 } = {}) => {
+  const local = readJsonStorage(BACKUP_SNAPSHOTS_KEY, [])
+  const snapshotsByCode = new Map(local.filter((item) => item.backupCode).map((item) => [item.backupCode, item.snapshotPayload]))
 
-  const localSnapshots = readJsonStorage(BACKUP_SNAPSHOTS_KEY, []).map((item) => ({
-    ...item,
-    username: item.username === 'admin_kiet' ? adminAccountName : (item.username || adminAccountName),
+  const serverBackups = await request('/backups?count=100')
+  const serverRows = (Array.isArray(serverBackups) ? serverBackups : []).map((b) => ({
+    logId: `srv-${b.backupSetId}`,
+    backupCode: b.fileName,
+    username: b.performedBy || 'admin',
+    actionType: 'FULL_BACKUP (.bak)',
+    actionDescription: `${b.description || 'Full database backup'} — saved at ${b.filePath}`,
+    sizeKb: formatBytes(b.sizeBytes),
+    status: 'Completed',
+    createdAt: b.finishedAt,
+    snapshotPayload: snapshotsByCode.get(b.backupName),
   }))
 
-  let serverLogs = []
-  try {
-    const logs = await listSystemLogs(200)
-    const list = Array.isArray(logs) ? logs : (logs?.items || [])
-    serverLogs = list.map((l) => ({
-      ...l,
-      username: l.username === 'admin_kiet' ? adminAccountName : (l.username || adminAccountName),
-      backupCode: `LOG-${l.logId}`,
-      sizeKb: 'System Audit',
-      status: 'Recorded',
-    }))
-  } catch {}
+  // Older browser-only snapshots made before server backups existed stay visible (and deletable).
+  const legacyRows = local
+    .filter((item) => !item.linkedToServer && item.logId)
+    .map((item) => ({ ...item, actionType: 'JSON_SNAPSHOT (browser)' }))
 
-  const combined = [...localSnapshots, ...serverLogs]
-
-  if (combined.length === 0) {
-    combined.push({
-      logId: 1,
-      backupCode: 'BKP-20261129-142012',
-      username: adminAccountName,
-      actionType: 'AUTOMATED_BACKUP',
-      actionDescription: 'Automated baseline database backup to cloud & local storage',
-      sizeKb: '428.5 KB',
-      totalRecords: 615,
-      status: 'Completed',
-      createdAt: '2026-11-29T14:20:12Z',
-    })
-  }
-
+  const combined = [...serverRows, ...legacyRows].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   const start = (page - 1) * pageSize
   return {
     items: combined.slice(start, start + pageSize),

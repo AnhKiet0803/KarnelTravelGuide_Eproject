@@ -28,6 +28,9 @@ export default function AdminPromotionFormPage(){
     const payload = {
       PromoCode: form.PromoCode.trim().toUpperCase(),
       Title: form.Title.trim(),
+      // Not editable in this form: keep the existing values so an edit does not wipe them.
+      Description: form.Description || '',
+      MaxUsageSlots: form.MaxUsageSlots ?? null,
       DiscountType: form.DiscountType === 'percent' ? 'PERCENT' : 'FIXED_AMOUNT',
       DiscountValue: value,
       DiscountPercent: form.DiscountType === 'percent' ? value : null,

@@ -34,8 +34,8 @@ export const normalize = (p) => {
   const tours = p.TourIds ?? p.tourIds ?? (p.TourPackages ?? p.tourPackages ?? []).map((t) => t.TourId ?? t.tourId) ?? tourTargets
   const schedules = p.ScheduleIds ?? p.scheduleIds ?? (p.Schedules ?? p.schedules ?? []).map((s) => s.ScheduleId ?? s.scheduleId) ?? scheduleTargets
 
-  const tourIds = array(tours.length ? tours : tourTargets).map(Number).filter(Number.isFinite)
-  const scheduleIds = array(schedules.length ? schedules : scheduleTargets).map(Number).filter(Number.isFinite)
+  const tourIds = [...new Set(array(tours.length ? tours : tourTargets).map(Number).filter(Number.isFinite))]
+  const scheduleIds = [...new Set(array(schedules.length ? schedules : scheduleTargets).map(Number).filter(Number.isFinite))]
   const providerIds = array(providerTargets).map(Number).filter(Number.isFinite)
 
   const discountType = (p.discountType ?? p.DiscountType ?? (p.DiscountAmount ? 'FIXED_AMOUNT' : 'PERCENT')).toUpperCase()
@@ -158,7 +158,8 @@ export async function savePromotion(payload, id = null) {
       window.dispatchEvent(new Event('karnel-promotions-changed'))
       return normalize(res) || payload
     } catch (err) {
-      console.warn('Remote promotion save failed, saving locally:', err.message)
+      // Do not fall back to localStorage: the admin must see that the server rejected the change.
+      throw new Error(err.message || 'Could not save promotion to the server.')
     }
   }
 
@@ -184,7 +185,7 @@ export async function deletePromotion(id) {
       window.dispatchEvent(new Event('karnel-promotions-changed'))
       return
     } catch (err) {
-      console.warn('Remote promotion delete failed, deleting locally:', err.message)
+      throw new Error(err.message || 'Could not delete promotion on the server.')
     }
   }
   write(read().filter((p) => Number(p.PromotionId ?? p.promotionId) !== Number(id)))

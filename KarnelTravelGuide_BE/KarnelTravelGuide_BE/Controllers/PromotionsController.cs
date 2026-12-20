@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using KarnelTravelGuide_BE.DTOs.Promotion;
@@ -11,11 +12,16 @@ namespace KarnelTravelGuide_BE.Controllers
     public class PromotionsController : ControllerBase
     {
         private readonly IPromotionService _promotionService;
+        private readonly ISystemLogService _systemLogService;
 
-        public PromotionsController(IPromotionService promotionService)
+        public PromotionsController(IPromotionService promotionService, ISystemLogService systemLogService)
         {
             _promotionService = promotionService;
+            _systemLogService = systemLogService;
         }
+
+        private int? CurrentUserId =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
         [HttpGet]
         [AllowAnonymous]
@@ -58,6 +64,8 @@ namespace KarnelTravelGuide_BE.Controllers
             {
                 return BadRequest(result);
             }
+            await _systemLogService.LogAsync(SystemLogActions.PromotionCreate,
+                $"Created promotion {result.Data?.PromoCode} (#{result.Data?.PromotionId}).", CurrentUserId);
             return Ok(result);
         }
 
@@ -68,8 +76,10 @@ namespace KarnelTravelGuide_BE.Controllers
             var result = await _promotionService.UpdateAsync(id, dto);
             if (!result.IsSuccess)
             {
-                return NotFound(result);
+                return result.ErrorCode == "PROMO_NOT_FOUND" ? NotFound(result) : BadRequest(result);
             }
+            await _systemLogService.LogAsync(SystemLogActions.PromotionUpdate,
+                $"Updated promotion {result.Data?.PromoCode} (#{id}).", CurrentUserId);
             return Ok(result);
         }
 
@@ -82,6 +92,7 @@ namespace KarnelTravelGuide_BE.Controllers
             {
                 return NotFound(result);
             }
+            await _systemLogService.LogAsync(SystemLogActions.PromotionDelete, $"Deleted promotion #{id}.", CurrentUserId);
             return Ok(result);
         }
     }
