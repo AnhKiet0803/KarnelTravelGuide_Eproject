@@ -41,7 +41,7 @@ namespace KarnelTravelGuide_BE.Controllers
         [AllowAnonymous]
         public async Task<ActionResult<ApiResult<BookingResponse>>> GetByCode(string bookingCode)
         {
-            var result = await _bookingService.GetBookingByCodeAsync(bookingCode);
+            var result = await _bookingService.GetBookingByCodeAsync(bookingCode, CurrentUserId, User.IsInRole("Admin"));
             if (!result.IsSuccess)
             {
                 return NotFound(result);
@@ -75,20 +75,17 @@ namespace KarnelTravelGuide_BE.Controllers
         [AllowAnonymous]
         public async Task<ActionResult<ApiResult<bool>>> Cancel(string bookingCode)
         {
-            int? userId = null;
-            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (int.TryParse(userIdStr, out var id))
-            {
-                userId = id;
-            }
-
-            var result = await _bookingService.CancelBookingAsync(bookingCode, userId);
+            var result = await _bookingService.CancelBookingAsync(bookingCode, CurrentUserId, User.IsInRole("Admin"));
             if (!result.IsSuccess)
             {
-                return BadRequest(result);
+                return result.ErrorCode == "BOOKING_NOT_FOUND" ? NotFound(result) : BadRequest(result);
             }
             return Ok(result);
         }
+
+        // Null for anonymous callers. [AllowAnonymous] actions still read the JWT when one is sent.
+        private int? CurrentUserId =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
         [HttpPost("release-expired")]
         [Authorize(Roles = "Admin")]

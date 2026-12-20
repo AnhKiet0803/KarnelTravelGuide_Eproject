@@ -37,8 +37,15 @@ namespace KarnelTravelGuide_BE.Services.Impl
                 return ApiResult<FileUploadResponse>.Failure("FILE_TOO_LARGE", $"File size exceeds the {maxMb}MB limit.");
             }
 
-            var result = await _fileStorageProvider.UploadAsync(file, folder);
-            return ApiResult<FileUploadResponse>.Success(result, "File uploaded successfully.");
+            try
+            {
+                var result = await _fileStorageProvider.UploadAsync(file, folder);
+                return ApiResult<FileUploadResponse>.Success(result, "File uploaded successfully.");
+            }
+            catch (ArgumentException)
+            {
+                return ApiResult<FileUploadResponse>.Failure("INVALID_FOLDER", "Folder may contain only letters, numbers, '-' and '_'.");
+            }
         }
 
         public async Task<Stream> DownloadAsync(string storedFileName, string folder)

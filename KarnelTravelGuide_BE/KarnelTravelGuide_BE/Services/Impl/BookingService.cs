@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using KarnelTravelGuide_BE.Data;
@@ -179,7 +180,7 @@ namespace KarnelTravelGuide_BE.Services.Impl
                 }
 
                 var totalAmount = Math.Max(0, subtotal - discountAmount);
-                var bookingCode = $"BK{DateTime.Now:yyMMddHHmmss}{Random.Shared.Next(100, 999)}";
+                var bookingCode = GenerateBookingCode();
                 var holdExpiresAt = DateTime.Now.AddMinutes(5); // 5-minute temporary hold
 
                 var booking = new Booking
@@ -250,16 +251,36 @@ namespace KarnelTravelGuide_BE.Services.Impl
             }
         }
 
-        public async Task<ApiResult<BookingResponse>> GetBookingByCodeAsync(string bookingCode)
+        public async Task<ApiResult<BookingResponse>> GetBookingByCodeAsync(string bookingCode, int? userId = null, bool isAdmin = false)
         {
             var booking = await _bookingRepository.GetByBookingCodeAsync(bookingCode);
-            if (booking == null)
+            // Not found and not allowed look the same, so codes of other users' bookings cannot be probed.
+            if (booking == null || !CanAccess(booking, userId, isAdmin))
             {
                 return ApiResult<BookingResponse>.Failure("BOOKING_NOT_FOUND", "Booking not found.");
             }
 
             var response = _mapper.Map<BookingResponse>(booking);
             return ApiResult<BookingResponse>.Success(response);
+        }
+
+        /// <summary>
+        /// Admin: any booking. A booking owned by an account: only that account.
+        /// A guest booking (no account): whoever holds its unguessable booking code.
+        /// </summary>
+        private static bool CanAccess(Booking booking, int? userId, bool isAdmin) =>
+            isAdmin || !booking.UserId.HasValue || (userId.HasValue && booking.UserId.Value == userId.Value);
+
+        // BK + date + 10 random chars (~50 bits), e.g. BK261220-7QK2M9XH4C. Fits booking_code VARCHAR(30).
+        private static string GenerateBookingCode()
+        {
+            const string alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+            var chars = new char[10];
+            for (var i = 0; i < chars.Length; i++)
+            {
+                chars[i] = alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)];
+            }
+            return $"BK{DateTime.Now:yyMMdd}-{new string(chars)}";
         }
 
         public async Task<ApiResult<PagedResult<BookingResponse>>> GetUserBookingsAsync(int userId, BookingQueryParameters parameters)
@@ -278,17 +299,18 @@ namespace KarnelTravelGuide_BE.Services.Impl
             return ApiResult<PagedResult<BookingResponse>>.Success(result);
         }
 
-        public async Task<ApiResult<bool>> CancelBookingAsync(string bookingCode, int? userId = null)
+        public async Task<ApiResult<bool>> CancelBookingAsync(string bookingCode, int? userId = null, bool isAdmin = false)
         {
             var booking = await _bookingRepository.GetByBookingCodeAsync(bookingCode);
-            if (booking == null)
+            if (booking == null || !CanAccess(booking, userId, isAdmin))
             {
                 return ApiResult<bool>.Failure("BOOKING_NOT_FOUND", "Booking not found.");
             }
 
-            if (userId.HasValue && booking.UserId != userId.Value)
+            // A paid booking needs a refund, so only an admin may cancel it.
+            if (!isAdmin && (booking.PaymentStatus == "Paid" || booking.PaymentStatus == "Đã thanh toán"))
             {
-                return ApiResult<bool>.Failure("FORBIDDEN", "You do not have permission to cancel this booking.");
+                return ApiResult<bool>.Failure("CANNOT_CANCEL_PAID", "This booking has already been paid. Please contact support to cancel and request a refund.");
             }
 
             if (booking.BookingStatus == "Cancelled" || booking.BookingStatus == "Completed" || booking.BookingStatus == "Hủy" || booking.BookingStatus == "Hoàn tất")
