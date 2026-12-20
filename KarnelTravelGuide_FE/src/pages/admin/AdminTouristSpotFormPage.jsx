@@ -8,6 +8,7 @@ import {
   fetchRemoteLocations,
   fetchRemoteCategories,
   saveSpotRemote,
+  uploadSpotImage,
   addLocationRemote,
   addCategoryRemote,
 } from '../../data/adminTouristSpotsStore.js'
@@ -99,8 +100,8 @@ export default function AdminTouristSpotFormPage() {
       setLocationDraft({ LocationName: '', Region: '', Description: '' })
       setShowLocation(false)
       setError('')
-    } catch {
-      setError('Unable to save the new location.')
+    } catch (err) {
+      setError(err.message || 'Unable to save the new location.')
     }
   }
 
@@ -122,8 +123,8 @@ export default function AdminTouristSpotFormPage() {
       setCategoryDraft('')
       setShowCategory(false)
       setError('')
-    } catch {
-      setError('Unable to save the new category.')
+    } catch (err) {
+      setError(err.message || 'Unable to save the new category.')
     }
   }
 
@@ -137,20 +138,15 @@ export default function AdminTouristSpotFormPage() {
       return
     }
     if (file.size > MAX_IMAGE_SIZE) {
-      setImageError('For this local demo, choose an image smaller than 1.5 MB.')
+      setImageError('Please choose an image smaller than 1.5 MB.')
       return
     }
+    // Upload to the server and keep only the short URL (the DB column holds 500 characters).
     setImageLoading(true)
-    const reader = new FileReader()
-    reader.onload = () => {
-      setField('ThumbnailUrl', String(reader.result))
-      setImageLoading(false)
-    }
-    reader.onerror = () => {
-      setImageError('Could not read this image. Please try again.')
-      setImageLoading(false)
-    }
-    reader.readAsDataURL(file)
+    uploadSpotImage(file)
+      .then((url) => setField('ThumbnailUrl', url))
+      .catch((err) => setImageError(err.message || 'Could not upload this image. Please try again.'))
+      .finally(() => setImageLoading(false))
   }
 
   async function saveSpot(event) {
@@ -176,8 +172,8 @@ export default function AdminTouristSpotFormPage() {
     try {
       await saveSpotRemote(saved, editing ? id : null)
       navigate('/admin/spots')
-    } catch {
-      setError('Unable to save spot. Please verify server connection.')
+    } catch (err) {
+      setError(err.message || 'Unable to save spot. Please verify server connection.')
     }
   }
 

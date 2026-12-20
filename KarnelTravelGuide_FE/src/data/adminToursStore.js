@@ -211,27 +211,35 @@ export async function getTour(id) {
   return readStorage().find((t) => String(t.TourId) === String(id)) || null
 }
 
-async function resolveLocationId(nameOrId, fallbackId = 1) {
+/** Locations for the admin tour form dropdowns: [{ LocationId, LocationName }]. */
+export async function listTourLocations() {
+  const locs = await request('/locations?pageSize=500')
+  const list = Array.isArray(locs) ? locs : (locs?.items || [])
+  return list
+    .map((l) => ({ LocationId: Number(l.locationId ?? l.LocationId), LocationName: l.locationName ?? l.LocationName ?? '' }))
+    .filter((l) => Number.isFinite(l.LocationId))
+    .sort((a, b) => a.LocationName.localeCompare(b.LocationName))
+}
+
+// Accepts an id or an exact location name. Never guesses: an unknown location is an error,
+// not silently the first location in the list.
+async function resolveLocationId(nameOrId, label) {
   if (Number.isFinite(Number(nameOrId)) && Number(nameOrId) > 0) {
     return Number(nameOrId)
   }
   const target = String(nameOrId || '').trim().toLowerCase()
-  if (!target) return fallbackId
-  try {
-    const locs = await request('/locations')
-    const list = Array.isArray(locs) ? locs : (locs?.items || [])
-    const match = list.find((l) => String(l.locationName || l.LocationName || '').toLowerCase().includes(target) || target.includes(String(l.locationName || l.LocationName || '').toLowerCase()))
-    if (match) return Number(match.locationId ?? match.LocationId)
-    if (list.length > 0) return Number(list[0].locationId ?? list[0].LocationId)
-  } catch {}
-  return fallbackId
+  if (!target) throw new Error(`Please choose the ${label} location.`)
+  const list = await listTourLocations()
+  const match = list.find((l) => l.LocationName.trim().toLowerCase() === target)
+  if (!match) throw new Error(`Unknown ${label} location "${nameOrId}".`)
+  return match.LocationId
 }
 
 export async function saveTour(payload, id = null) {
   if (!USE_DEMO_TOURS) {
     try {
-      const depLocId = await resolveLocationId(payload.DepartureLocationId || payload.DepartureLocation, 1)
-      const destLocId = await resolveLocationId(payload.DestinationLocationId || payload.Destination, 2)
+      const depLocId = await resolveLocationId(payload.DepartureLocationId || payload.DepartureLocation, 'departure')
+      const destLocId = await resolveLocationId(payload.DestinationLocationId || payload.Destination, 'destination')
       const durationDays = Number(payload.DurationDays || 1)
       const durationNights = Number(payload.DurationNights || 0)
 
@@ -267,6 +275,7 @@ export async function saveTour(payload, id = null) {
       const savedTourId = res?.tourId ?? res?.TourId ?? id
 
       // Sync Departures if provided
+      const depErrors = []
       if (savedTourId && Array.isArray(payload.Departures) && payload.Departures.length > 0) {
         for (const dep of payload.Departures) {
           const depDate = dep.Date || dep.departureDate
@@ -285,21 +294,27 @@ export async function saveTour(payload, id = null) {
             await request(`/tours/departures/${existingDepId}`, {
               method: 'PUT',
               body: JSON.stringify(depPayload),
-            }).catch(() => {})
+            }).catch((e) => depErrors.push(`${depDate}: ${e.message}`))
           } else {
             await request('/tours/departures', {
               method: 'POST',
               body: JSON.stringify(depPayload),
-            }).catch(() => {})
+            }).catch((e) => depErrors.push(`${depDate}: ${e.message}`))
           }
         }
+      }
+
+      if (depErrors.length > 0) {
+        window.dispatchEvent(new Event('karnel-tours-updated'))
+        throw new Error(`The tour was saved, but some departures were not (${depErrors.join('; ')}). Open the tour again to fix them.`)
       }
 
       const refreshed = savedTourId ? await getTour(savedTourId) : normalizeTour(res)
       window.dispatchEvent(new Event('karnel-tours-updated'))
       return refreshed || normalizeTour(res) || payload
     } catch (err) {
-      console.warn('Save to backend failed, saving to local store:', err.message)
+      // Do not fall back to localStorage: the admin must see that the server rejected the change.
+      throw new Error(err.message || 'Could not save the tour to the server.')
     }
   }
 
@@ -335,7 +350,7 @@ export async function deleteTour(id) {
       window.dispatchEvent(new Event('karnel-tours-updated'))
       return
     } catch (err) {
-      console.warn('Delete from backend failed, deleting locally:', err.message)
+      throw new Error(err.message || 'Could not delete the tour on the server.')
     }
   }
   writeStorage(readStorage().filter((t) => String(t.TourId) !== String(id)))
