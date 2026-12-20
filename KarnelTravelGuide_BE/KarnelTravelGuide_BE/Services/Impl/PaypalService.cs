@@ -210,6 +210,14 @@ namespace KarnelTravelGuide_BE.Services.Impl
                     return ApiResult<PaymentDto>.Success(_mapper.Map<PaymentDto>(existingSuccessPayment), "This booking has already been paid.");
                 }
 
+                // The PayPal order must be the one create-order issued for THIS booking (amount taken from the DB).
+                // Otherwise an order paid for a cheaper booking could be used to mark this one as paid.
+                if (string.IsNullOrWhiteSpace(paypalOrderId) ||
+                    !booking.Payments.Any(p => p.TransactionCode == paypalOrderId))
+                {
+                    return ApiResult<PaymentDto>.Failure("PAYPAL_ORDER_MISMATCH", "This PayPal order does not belong to this booking.");
+                }
+
                 var token = await GetAccessTokenAsync();
                 var client = _httpClientFactory.CreateClient("PayPal");
 
