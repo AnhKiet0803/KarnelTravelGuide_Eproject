@@ -334,62 +334,20 @@ export const listBackups = async ({ page = 1, pageSize = 10, currentUsername = '
 }
 
 // ============================================================================
-// 4. USERS MANAGEMENT (Synced with SQL Server Users table)
+// 4. USERS MANAGEMENT (GET /api/auth/users, PUT /api/auth/users/{id}/status - Admin only)
 // ============================================================================
-const USERS_STORAGE_KEY = 'ktg_admin_users_v2'
-const DEFAULT_USERS = [
-  { userId: 1, username: 'admin', fullName: 'Nguyễn Văn An', email: 'doananhkiet832002@gmail.com', phone: '0901832002', address: 'Hoan Kiem District, Hanoi', role: 'Admin', isActive: true, createdAt: '2026-11-29T14:20:12' },
-  { userId: 2, username: 'hanne', fullName: 'Nguyen Gia Han', email: 'gohanadesu12345@gmail.com', phone: '0912345678', address: 'District 1, Ho Chi Minh City', role: 'User', isActive: true, createdAt: '2026-11-29T14:20:45' },
-  { userId: 3, username: 'minhanhnguyen', fullName: 'Nguyen Minh Anh', email: 'minhanh.nguyen@gmail.com', phone: '0913111001', address: 'Hai Chau District, Da Nang', role: 'User', isActive: true, createdAt: '2026-11-29T14:21:00' },
-  { userId: 4, username: 'hoangnamtran', fullName: 'Tran Hoang Nam', email: 'hoangnam.tran@gmail.com', phone: '0913111002', address: 'Cau Giay District, Hanoi', role: 'User', isActive: true, createdAt: '2026-11-29T14:21:16' },
-  { userId: 5, username: 'thuhale', fullName: 'Le Thu Ha', email: 'thuha.le@gmail.com', phone: '0913111003', address: 'Ba Dinh District, Hanoi', role: 'User', isActive: true, createdAt: '2026-11-29T14:21:28' },
-  { userId: 6, username: 'ducmanhpham', fullName: 'Pham Duc Manh', email: 'ducmanh.pham@gmail.com', phone: '0913111004', address: 'Ngo Quyen District, Hai Phong', role: 'User', isActive: true, createdAt: '2026-11-29T14:21:39' },
-  { userId: 7, username: 'thanhthao_vu', fullName: 'Vu Thanh Thao', email: 'thanhthao.vu@gmail.com', phone: '0913111005', address: 'Nha Trang City, Khanh Hoa', role: 'User', isActive: true, createdAt: '2026-11-29T14:21:50' },
-  { userId: 8, username: 'ducanh_ho', fullName: 'Ho Duc Anh', email: 'ducanh.ho@gmail.com', phone: '0913111006', address: 'Ninh Kieu District, Can Tho', role: 'User', isActive: true, createdAt: '2026-11-29T14:22:00' },
-  { userId: 9, username: 'ngocmai_do', fullName: 'Do Ngoc Mai', email: 'ngocmai.do@gmail.com', phone: '0913111007', address: 'Ha Long City, Quang Ninh', role: 'User', isActive: true, createdAt: '2026-11-29T14:22:10' },
-  { userId: 10, username: 'tuanminh_bui', fullName: 'Bui Tuan Minh', email: 'tuanminh.bui@gmail.com', phone: '0913111008', address: 'Dong Da District, Hanoi', role: 'User', isActive: true, createdAt: '2026-11-29T14:22:20' },
-  { userId: 11, username: 'khanhlinh_ng', fullName: 'Ngo Khanh Linh', email: 'khanhlinh.ngo@gmail.com', phone: '0913111009', address: 'Da Lat City, Lam Dong', role: 'User', isActive: true, createdAt: '2026-11-29T14:22:30' },
-  { userId: 12, username: 'vantrung_dg', fullName: 'Duong Van Trung', email: 'vantrung.duong@gmail.com', phone: '0913111010', address: 'Son Tra District, Da Nang', role: 'User', isActive: true, createdAt: '2026-11-29T14:22:40' },
-  { userId: 13, username: 'phuongthao_ly', fullName: 'Ly Phuong Thao', email: 'phuongthao.ly@gmail.com', phone: '0913111011', address: 'Binh Thanh District, Ho Chi Minh City', role: 'User', isActive: true, createdAt: '2026-11-29T14:22:50' },
-  { userId: 14, username: 'quanghuy_tr', fullName: 'Trinh Quang Huy', email: 'quanghuy.trinh@gmail.com', phone: '0913111012', address: 'Hue City, Thua Thien Hue', role: 'User', isActive: true, createdAt: '2026-11-29T14:23:00' },
-  { userId: 15, username: 'baotram_vo', fullName: 'Vo Bao Tram', email: 'baotram.vo@gmail.com', phone: '0913111013', address: 'Vung Tau City, Ba Ria - Vung Tau', role: 'User', isActive: true, createdAt: '2026-11-29T14:23:10' },
-  { userId: 16, username: 'hainam_dinh', fullName: 'Dinh Hai Nam', email: 'hainam.dinh@gmail.com', phone: '0913111014', address: 'Ngo Quyen District, Hai Phong', role: 'User', isActive: true, createdAt: '2026-11-29T14:23:20' },
-  { userId: 17, username: 'hongnhung_phan', fullName: 'Phan Hong Nhung', email: 'hongnhung.phan@gmail.com', phone: '0913111015', address: 'Vinh City, Nghe An', role: 'User', isActive: true, createdAt: '2026-11-29T14:23:30' },
-  { userId: 18, username: 'anhkhoa_dang', fullName: 'Dang Anh Khoa', email: 'anhkhoa.dang@gmail.com', phone: '0913111016', address: 'District 7, Ho Chi Minh City', role: 'User', isActive: true, createdAt: '2026-11-29T14:23:40' },
-  { userId: 19, username: 'myduyen_chau', fullName: 'Chau My Duyen', email: 'myduyen.chau@gmail.com', phone: '0913111017', address: 'Phu Quoc City, Kien Giang', role: 'User', isActive: true, createdAt: '2026-11-29T14:23:50' },
-  { userId: 20, username: 'giabao_lam', fullName: 'Lam Gia Bao', email: 'giabao.lam@gmail.com', phone: '0913111018', address: 'Bien Hoa City, Dong Nai', role: 'User', isActive: true, createdAt: '2026-11-29T14:24:00' },
-  { userId: 21, username: 'thuytrang_mai', fullName: 'Mai Thuy Trang', email: 'thuytrang.mai@gmail.com', phone: '0913111019', address: 'Thanh Xuan District, Hanoi', role: 'User', isActive: true, createdAt: '2026-11-29T14:24:10' },
-  { userId: 22, username: 'hoangphuc_ta', fullName: 'Ta Hoang Phuc', email: 'hoangphuc.ta@gmail.com', phone: '0913111020', address: 'Buon Ma Thuot City, Dak Lak', role: 'User', isActive: true, createdAt: '2026-11-29T14:24:20' },
-]
-
-export const listUsers = async ({ page = 1, pageSize = 10, search = '' } = {}) => {
-  let stored = DEFAULT_USERS
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY)
-    if (raw) stored = JSON.parse(raw)
-  } catch {}
-  let filtered = stored
-  if (search) {
-    const q = search.toLowerCase()
-    filtered = filtered.filter(
-      (u) =>
-        u.username.toLowerCase().includes(q) ||
-        u.fullName.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        (u.address && u.address.toLowerCase().includes(q))
-    )
-  }
-  const start = (page - 1) * pageSize
-  return { items: filtered.slice(start, start + pageSize), total: filtered.length }
+export const listUsers = async ({ page = 1, pageSize = 10, search = '', role = '', isActive } = {}) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  if (search) params.set('keyword', search)
+  if (role) params.set('role', role)
+  if (typeof isActive === 'boolean') params.set('isActive', String(isActive))
+  const data = await request(`/auth/users?${params}`)
+  const items = data?.items ?? []
+  return { items, total: data?.totalItems ?? items.length }
 }
 
-export const setUserActive = async (id, isActive) => {
-  let stored = DEFAULT_USERS
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY)
-    if (raw) stored = JSON.parse(raw)
-  } catch {}
-  const updated = stored.map((u) => (u.userId === id ? { ...u, isActive } : u))
-  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated))
-  return { success: true }
-}
+export const setUserActive = (id, isActive) =>
+  request(`/auth/users/${id}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ isActive }),
+  })
