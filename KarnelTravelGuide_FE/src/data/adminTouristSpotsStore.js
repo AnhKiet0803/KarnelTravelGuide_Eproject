@@ -124,6 +124,33 @@ export async function fetchRemoteCategories() {
   return getCategories()
 }
 
+/**
+ * Uploads a spot image to the backend (POST /api/files/upload, Admin token) and returns its short URL,
+ * e.g. /uploads/spots/{guid}.jpg. thumbnail_url is VARCHAR(500), so a base64 data URL cannot be stored.
+ */
+export async function uploadSpotImage(file) {
+  const apiBase = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
+  const token = localStorage.getItem('token')
+  const formData = new FormData()
+  formData.append('file', file)
+  let response
+  try {
+    // No Content-Type header: the browser sets the multipart boundary itself.
+    response = await fetch(`${apiBase}/files/upload?folder=spots`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    })
+  } catch {
+    throw new Error('Cannot reach the server to upload the image.')
+  }
+  const body = await response.json().catch(() => null)
+  if (!response.ok || !body?.isSuccess || !body?.data?.url) {
+    throw new Error(body?.message || (response.status === 401 ? 'Please sign in again to upload images.' : 'Could not upload the image.'))
+  }
+  return body.data.url
+}
+
 export async function saveSpotRemote(spotData, id = null) {
   const apiPayload = {
     locationId: Number(spotData.LocationId),
@@ -145,16 +172,8 @@ export async function saveSpotRemote(spotData, id = null) {
     await fetchRemoteSpots()
     return result
   } catch (err) {
-    console.warn('Remote spot save failed, saving locally:', err.message)
-    const latest = getSpots()
-    let updated
-    if (id) {
-      updated = latest.map((s) => String(s.SpotId) === String(id) ? { ...s, ...spotData } : s)
-    } else {
-      updated = [{ ...spotData, SpotId: nextId(latest, 'SpotId'), CreatedAt: new Date().toISOString() }, ...latest]
-    }
-    writeCollection(SPOTS_KEY, updated)
-    return spotData
+    // No localStorage fallback: a failed save must be reported to the admin.
+    throw new Error(err.message || 'Could not save the tourist spot to the server.')
   }
 }
 
@@ -163,9 +182,7 @@ export async function deleteSpotRemote(id) {
     await apiDeleteSpot(id)
     await fetchRemoteSpots()
   } catch (err) {
-    console.warn('Remote delete failed, deleting locally:', err.message)
-    const updated = getSpots().filter((s) => String(s.SpotId) !== String(id))
-    writeCollection(SPOTS_KEY, updated)
+    throw new Error(err.message || 'Could not delete the tourist spot on the server.')
   }
 }
 
@@ -178,11 +195,8 @@ export async function addLocationRemote(locationData) {
     })
     await fetchRemoteLocations()
     return res
-  } catch {
-    const current = getLocations()
-    const item = { ...locationData, LocationId: nextId(current, 'LocationId') }
-    writeCollection(LOCATIONS_KEY, [...current, item])
-    return item
+  } catch (err) {
+    throw new Error(err.message || 'Could not save the new location.')
   }
 }
 
@@ -191,11 +205,8 @@ export async function addCategoryRemote(categoryName) {
     const res = await apiCreateCategory({ categoryName, description: '' })
     await fetchRemoteCategories()
     return res
-  } catch {
-    const current = getCategories()
-    const item = { CategoryName: categoryName, CategoryId: nextId(current, 'CategoryId') }
-    writeCollection(CATEGORIES_KEY, [...current, item])
-    return item
+  } catch (err) {
+    throw new Error(err.message || 'Could not save the new category.')
   }
 }
 
