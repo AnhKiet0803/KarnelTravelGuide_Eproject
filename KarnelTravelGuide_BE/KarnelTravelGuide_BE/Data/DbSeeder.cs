@@ -1,124 +1,196 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using KarnelTravelGuide_BE.Entities;
-using ServiceProvider = KarnelTravelGuide_BE.Entities.ServiceProvider;
 
 namespace KarnelTravelGuide_BE.Data
 {
+    /// <summary>
+    /// Seeds a fresh database for local development:
+    ///   1. User accounts from KarnelTravelGuideAccount.json (passwords hashed with IPasswordHasher).
+    ///   2. Catalog data from KarnelTravelGuide_SeedData.sql (locations, spots, providers, tours...).
+    /// Each step only runs when its target tables are empty, so re-running is safe.
+    /// Users are seeded first because the SQL seed's Feedbacks rows reference user_id 2-4.
+    /// </summary>
     public static class DbSeeder
     {
+        private const string AccountFileName = "KarnelTravelGuideAccount.json";
+        private const string SqlSeedFileName = "KarnelTravelGuide_SeedData.sql";
+
         public static async Task SeedAsync(IServiceProvider serviceProvider)
         {
             var context = serviceProvider.GetRequiredService<KarnelTravelGuideDbContext>();
             var passwordHasher = serviceProvider.GetRequiredService<IPasswordHasher<User>>();
             var logger = serviceProvider.GetService<ILogger<KarnelTravelGuideDbContext>>();
 
-            // Check if data already exists
+            await SeedUsersAsync(context, passwordHasher, logger);
+            await SeedCatalogAsync(context, logger);
+        }
+
+        private static async Task SeedUsersAsync(
+            KarnelTravelGuideDbContext context,
+            IPasswordHasher<User> passwordHasher,
+            ILogger? logger)
+        {
             if (await context.Users.AnyAsync())
             {
                 return;
             }
 
-            // 1. Attempt to execute the full KarnelTravelGuide_SeedData.sql script
-            var seedPathCandidates = new[]
+            var accountPath = FindSeedFile(AccountFileName);
+            if (accountPath is null)
             {
-                Path.Combine(AppContext.BaseDirectory, "KarnelTravelGuide_SeedData.sql"),
-                Path.Combine(Directory.GetCurrentDirectory(), "KarnelTravelGuide_SeedData.sql"),
-                Path.Combine(Directory.GetCurrentDirectory(), "init.sql")
-            };
+                logger?.LogWarning("Seed file {File} not found; no user accounts were created.", AccountFileName);
+                return;
+            }
 
-            var seedPath = seedPathCandidates.FirstOrDefault(File.Exists);
-            if (!string.IsNullOrEmpty(seedPath))
+            List<SeedAccount>? accounts;
+            try
             {
+                await using var stream = File.OpenRead(accountPath);
+                accounts = await JsonSerializer.DeserializeAsync<List<SeedAccount>>(
+                    stream,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError(ex, "Could not read seed accounts from {Path}.", accountPath);
+                return;
+            }
+
+            if (accounts is null || accounts.Count == 0)
+            {
+                logger?.LogWarning("Seed file {Path} contains no accounts.", accountPath);
+                return;
+            }
+
+            var emailValidator = new EmailAddressAttribute();
+            foreach (var account in accounts)
+            {
+                if (string.IsNullOrWhiteSpace(account.Username) || string.IsNullOrWhiteSpace(account.Password))
+                {
+                    logger?.LogWarning("Skipping seed account without username or password.");
+                    continue;
+                }
+
+                var username = account.Username.Trim();
+                var email = account.Email?.Trim() ?? string.Empty;
+
+                // Placeholder values such as "EMAIL_CỦA_BẠN..." are not valid addresses and
+                // would be mangled by the VARCHAR column; use a non-routable address instead.
+                if (!emailValidator.IsValid(email) || email.Any(c => c > 127))
+                {
+                    var fallback = $"{username}@example.com";
+                    logger?.LogWarning(
+                        "Seed account {Username} has no valid email; using {Fallback}. Update it in {File} if needed.",
+                        username, fallback, AccountFileName);
+                    email = fallback;
+                }
+
+                var role = string.Equals(account.Role, "Admin", StringComparison.OrdinalIgnoreCase)
+                    || (account.Role is null && string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase))
+                    ? "Admin"
+                    : "User";
+
+                var user = new User
+                {
+                    Username = username,
+                    FullName = account.FullName?.Trim() ?? username,
+                    Email = email,
+                    Phone = account.Phone?.Trim(),
+                    Address = account.Address?.Trim(),
+                    Role = role,
+                    IsActive = true,
+                    CreatedAt = DateTime.Now
+                };
+                user.PasswordHash = passwordHasher.HashPassword(user, account.Password);
+
+                // Save one at a time so identity values follow the file order
+                // (the SQL seed's Feedbacks rows rely on user_id 2, 3, 4).
+                context.Users.Add(user);
+                await context.SaveChangesAsync();
+            }
+
+            logger?.LogInformation("Seeded {Count} user accounts from {Path}.", accounts.Count, accountPath);
+        }
+
+        private static async Task SeedCatalogAsync(KarnelTravelGuideDbContext context, ILogger? logger)
+        {
+            if (await context.Locations.AnyAsync())
+            {
+                return;
+            }
+
+            var seedPath = FindSeedFile(SqlSeedFileName);
+            if (seedPath is null)
+            {
+                logger?.LogWarning("Seed file {File} not found; catalog data was not seeded.", SqlSeedFileName);
+                return;
+            }
+
+            logger?.LogInformation("Seeding catalog data from {Path}.", seedPath);
+            var sqlText = await File.ReadAllTextAsync(seedPath);
+            var batches = Regex.Split(sqlText, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+
+            var failed = 0;
+            foreach (var batch in batches)
+            {
+                var trimmed = batch.Trim();
+                // Ignore leading "-- comment" lines so a header comment does not hide a USE statement.
+                var code = Regex.Replace(trimmed, @"\A(?:\s*--[^\n]*\n)*", string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(code)) continue;
+                // The connection string already selects the database; never switch to another one.
+                if (code.StartsWith("USE ", StringComparison.OrdinalIgnoreCase)) continue;
+                if (code.StartsWith("SET NOCOUNT", StringComparison.OrdinalIgnoreCase)) continue;
+
                 try
                 {
-                    logger?.LogInformation("Automatically seeding sample data from file: {Path}", seedPath);
-                    var sqlText = await File.ReadAllTextAsync(seedPath);
-
-                    // Split SQL batches by GO statement
-                    var batches = Regex.Split(
-                        sqlText,
-                        @"^\s*GO\s*$",
-                        RegexOptions.Multiline | RegexOptions.IgnoreCase
-                    );
-
-                    foreach (var batch in batches)
-                    {
-                        var trimmed = batch.Trim();
-                        if (string.IsNullOrWhiteSpace(trimmed)) continue;
-                        if (trimmed.StartsWith("USE ", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (trimmed.StartsWith("SET NOCOUNT", StringComparison.OrdinalIgnoreCase)) continue;
-
-                        try
-                        {
-                            await context.Database.ExecuteSqlRawAsync(trimmed);
-                        }
-                        catch (Exception ex)
-                        {
-                            logger?.LogWarning("Error executing seed batch: {Message}", ex.Message);
-                        }
-                    }
-
-                    if (await context.Users.AnyAsync())
-                    {
-                        logger?.LogInformation("Successfully seeded all sample data for 63 provinces & 22 accounts!");
-                        return;
-                    }
+                    await context.Database.ExecuteSqlRawAsync(trimmed);
                 }
                 catch (Exception ex)
                 {
-                    logger?.LogError(ex, "Error reading SQL seed data file: {Message}", ex.Message);
+                    failed++;
+                    logger?.LogError("Seed batch failed: {Message}", ex.Message);
                 }
             }
 
-            // 2. Basic fallback: Initialize default Admin & User accounts
-            if (!await context.Users.AnyAsync())
+            if (failed == 0)
             {
-                var admin = new User
-                {
-                    Username = "admin_kiet",
-                    FullName = "Doan Anh Kiet",
-                    Email = "doananhkiet832002@gmail.com",
-                    Phone = "0901832002",
-                    Address = "Hoan Kiem District, Hanoi",
-                    Role = "Admin",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                };
-                admin.PasswordHash = passwordHasher.HashPassword(admin, "Admin@123456");
-
-                var primaryUser = new User
-                {
-                    Username = "gohanadesu",
-                    FullName = "Nguyen Gia Han",
-                    Email = "gohanadesu12345@gmail.com",
-                    Phone = "0912345678",
-                    Address = "District 1, Ho Chi Minh City",
-                    Role = "User",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                };
-                primaryUser.PasswordHash = passwordHasher.HashPassword(primaryUser, "User@123456");
-
-                await context.Users.AddRangeAsync(admin, primaryUser);
-                await context.SaveChangesAsync();
+                logger?.LogInformation("Catalog seed data loaded successfully.");
             }
-
-            // 3. Initialize 5 category types if not present
-            if (!await context.CategoryTypes.AnyAsync())
+            else
             {
-                var categories = new List<CategoryType>
-                {
-                    new() { CategoryName = "Beach & Island Tourism", Description = "Explore the finest beaches, coral snorkeling, and kayaking." },
-                    new() { CategoryName = "Cultural & Historical Tourism", Description = "Discover heritage sites, scenic landmarks, and ancient monuments." },
-                    new() { CategoryName = "Luxury Resorts & Spa", Description = "Experience 5-star resorts, relaxation, and wellness retreats." },
-                    new() { CategoryName = "Eco & Nature Exploration", Description = "Trek through primary forests, climb mountains, and immerse in nature." },
-                    new() { CategoryName = "Culinary & Local Experiences", Description = "Savor local specialties and visit vibrant night markets." }
-                };
-                await context.CategoryTypes.AddRangeAsync(categories);
-                await context.SaveChangesAsync();
+                logger?.LogWarning("Catalog seed finished with {Failed} failed batch(es).", failed);
             }
+        }
+
+        /// <summary>
+        /// Seed files live in the KarnelTravelGuide_BE folder, one level above the project.
+        /// </summary>
+        private static string? FindSeedFile(string fileName)
+        {
+            var currentDirectory = Directory.GetCurrentDirectory();
+            var candidates = new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, fileName),
+                Path.Combine(currentDirectory, fileName),
+                Path.Combine(Directory.GetParent(currentDirectory)?.FullName ?? currentDirectory, fileName)
+            };
+
+            return candidates.FirstOrDefault(File.Exists);
+        }
+
+        private sealed class SeedAccount
+        {
+            public string? Username { get; set; }
+            public string? Email { get; set; }
+            public string? Password { get; set; }
+            public string? FullName { get; set; }
+            public string? Phone { get; set; }
+            public string? Address { get; set; }
+            public string? Role { get; set; }
         }
     }
 }
