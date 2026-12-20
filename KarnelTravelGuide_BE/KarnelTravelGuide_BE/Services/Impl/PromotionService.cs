@@ -50,13 +50,18 @@ namespace KarnelTravelGuide_BE.Services.Impl
                 return ApiResult<PromotionDto>.Failure("INVALID_DATES", "End date must be after start date.");
             }
 
+            if (await PromoCodeTakenAsync(dto.PromoCode, null))
+            {
+                return ApiResult<PromotionDto>.Failure("PROMO_CODE_EXISTS", "This promo code already exists.");
+            }
+
             var entity = _mapper.Map<Promotion>(dto);
             await _promotionRepository.AddAsync(entity);
             await _promotionRepository.SaveChangesAsync();
 
             if (dto.Targets != null && dto.Targets.Any())
             {
-                foreach (var t in dto.Targets)
+                foreach (var t in DistinctTargets(dto.Targets))
                 {
                     await _context.PromotionTargets.AddAsync(new PromotionTarget
                     {
@@ -85,6 +90,11 @@ namespace KarnelTravelGuide_BE.Services.Impl
                 return ApiResult<PromotionDto>.Failure("PROMO_NOT_FOUND", "Promotion not found.");
             }
 
+            if (await PromoCodeTakenAsync(dto.PromoCode, id))
+            {
+                return ApiResult<PromotionDto>.Failure("PROMO_CODE_EXISTS", "This promo code already exists.");
+            }
+
             _mapper.Map(dto, entity);
             _promotionRepository.Update(entity);
 
@@ -92,7 +102,7 @@ namespace KarnelTravelGuide_BE.Services.Impl
             if (dto.Targets != null)
             {
                 _context.PromotionTargets.RemoveRange(entity.Targets);
-                foreach (var t in dto.Targets)
+                foreach (var t in DistinctTargets(dto.Targets))
                 {
                     await _context.PromotionTargets.AddAsync(new PromotionTarget
                     {
@@ -108,6 +118,20 @@ namespace KarnelTravelGuide_BE.Services.Impl
             var loaded = await _promotionRepository.GetPromotionWithTargetsAsync(id);
             return ApiResult<PromotionDto>.Success(_mapper.Map<PromotionDto>(loaded), "Promotion updated successfully.");
         }
+
+        // Promo codes are matched case-insensitively at checkout, so they must be unique.
+        private async Task<bool> PromoCodeTakenAsync(string? promoCode, int? excludeId)
+        {
+            if (string.IsNullOrWhiteSpace(promoCode)) return false;
+            var normalized = promoCode.Trim().ToUpper();
+            return await _context.Promotions.AnyAsync(p =>
+                p.PromoCode != null && p.PromoCode.ToUpper() == normalized &&
+                (!excludeId.HasValue || p.PromotionId != excludeId.Value));
+        }
+
+        // Same target sent twice (e.g. TOUR 7, TOUR 7) must be stored once.
+        private static IEnumerable<PromotionTargetDto> DistinctTargets(IEnumerable<PromotionTargetDto> targets) =>
+            targets.DistinctBy(t => ((t.TargetType ?? string.Empty).Trim().ToUpperInvariant(), t.TargetEntityId));
 
         public async Task<ApiResult<bool>> DeleteAsync(int id)
         {
