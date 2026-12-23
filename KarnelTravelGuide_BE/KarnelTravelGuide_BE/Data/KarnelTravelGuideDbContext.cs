@@ -252,6 +252,18 @@ namespace KarnelTravelGuide_BE.Data
                 entity.HasIndex(v => new { v.UserId, v.ViewedAt })
                     .HasDatabaseName("IX_UserExperienceViews_User_ViewedAt");
             });
+
+            // Match init.sql: every created_at column defaults to GETDATE(), so raw SQL inserts
+            // (e.g. KarnelTravelGuide_SeedData.sql) also work on a database made by EnsureCreated().
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                if (entityType.GetViewName() != null || entityType.GetTableName() == null) continue;
+                var createdAt = entityType.FindProperty("CreatedAt");
+                if (createdAt != null && (createdAt.ClrType == typeof(DateTime) || createdAt.ClrType == typeof(DateTime?)))
+                {
+                    createdAt.SetDefaultValueSql("GETDATE()");
+                }
+            }
         }
     }
 }

@@ -10,7 +10,9 @@ class ApiConstants {
       return _definedBaseUrl.replaceAll(RegExp(r'/+$'), '');
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://172.20.64.1:5161/api';
+      // 10.0.2.2 is the host machine as seen from the Android emulator.
+      // For a physical device pass --dart-define=API_BASE_URL=http://<PC-LAN-IP>:5161/api
+      return 'http://10.0.2.2:5161/api';
     }
     return 'http://localhost:5161/api';
   }

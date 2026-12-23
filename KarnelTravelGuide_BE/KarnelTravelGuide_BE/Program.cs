@@ -201,9 +201,11 @@ using (var scope = app.Services.CreateScope())
                 CREATE INDEX IX_UserExperienceViews_User_ViewedAt ON dbo.UserExperienceViews(user_id, viewed_at DESC);
             END
             """);
+        // Seed sample accounts + catalog data into an empty local database (Development only).
+        // Each step is skipped when its tables already contain data.
         if (app.Environment.IsDevelopment())
         {
-            //await DbSeeder.SeedAsync(scope.ServiceProvider);
+            await DbSeeder.SeedAsync(scope.ServiceProvider);
         }
     }
     catch (Exception ex)
